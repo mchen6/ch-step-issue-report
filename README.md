@@ -1,0 +1,55 @@
+# @countinghouse/ch-step-issue-report
+
+countinghouse step module: the Sentry-to-Linear answer assembled, one entry per Sentry issue, with a draft for the person to copy into Linear.
+
+**Status: preview.** Runs on [countinghouse](https://github.com/mchen6/countinghouse)
+8.0 or later (unreleased). A step module of the countinghouse client packs: a `part`, loaded by a scenario and never listed to the model on its own.
+
+Part of the countinghouse client packs. Each package has its own repository; the family's design, plan and acceptance
+tests are in [ch-packs](https://github.com/mchen6/ch-packs) (public).
+
+## What it does
+
+`issueReportService.assemble` takes what the pack read about at most 10 Sentry issues and returns
+`{summary, issues, coverage}`, most frequent first. A pure function of its input: no disk, no network,
+no state, and it writes nothing anywhere.
+
+- **Only listed fields leave.** Each entry is built from a fixed list of fields; anything else Sentry sent
+  (commit messages, tags, event bodies) is dropped.
+- **Sentry's text is data.** Anyone holding a browser project's public DSN can send events, and an issue's
+  title is its exception message. Titles, culprits and frames are made plain (invisible characters, links,
+  images, HTML tags, backticks and @mentions taken out) and cut.
+- **Links are built from ids.** An issue's link is `https://<org>.sentry.io/issues/<id>/`, never a URL Sentry sent.
+- **People by login only.** A name or an e-mail address is dropped unless the caller passes `showNames: true`.
+- **Drafts, not writes.** Each entry carries a draft: a comment for the matched Linear issue, or a new issue
+  with Sentry's title quoted. The person copies it; nothing is posted.
+
+## Development
+
+```
+npm ci
+npm test
+npm run validate   # packs the module and runs countinghouse-validate on the tarball
+```
+
+Pure JavaScript, no native module. Node 24 or later today (the runtime's
+floor); 22.16 once countinghouse's floor shim lands (design). CI runs on
+Linux, macOS and Windows.
+
+## Publishing
+
+Releases are published by `.github/workflows/publish.yml` under npm
+trusted publishing: a `v<version>` tag on a `main` commit whose
+package.json carries that version. No npm token exists anywhere and no 2FA
+code is typed for a release. One-time setup on npmjs.com, by the
+maintainer: the package's first version is published by hand (`npm publish
+--access public`, with 2FA); then **Settings → Trusted publishing → GitHub
+Actions** with owner `mchen6`, repository `ch-step-issue-report`, workflow
+`publish.yml`, allowing `npm publish` as well as `npm stage publish`;
+then **Settings → Publishing access → Require two-factor authentication
+and disallow tokens**. A new trusted-publisher configuration must publish
+once within two days or it expires.
+
+## License
+
+Apache-2.0.

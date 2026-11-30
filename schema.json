@@ -1,0 +1,696 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "#/",
+  "type": "object",
+  "issueReportService": {
+    "assemble": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "org": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "issues": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                "shortId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 32
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 20000
+                },
+                "culprit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 20000
+                },
+                "level": {
+                  "type": "string",
+                  "maxLength": 10
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "users": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "firstSeen": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "lastSeen": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "frames": {
+                  "type": "array",
+                  "maxItems": 100,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "file": {
+                        "type": "string",
+                        "maxLength": 20000
+                      },
+                      "function": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 20000
+                      },
+                      "line": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "codeLocation": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "repository": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "path": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 20000
+                    },
+                    "line": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1
+                    }
+                  }
+                },
+                "suspectCommit": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "sha": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "author": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 500
+                    }
+                  }
+                },
+                "assignedTo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 500
+                },
+                "possibleCauses": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "maxItems": 20,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sha": {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      "date": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "file": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 20000
+                      },
+                      "daysBefore": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "noCommits": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 20
+                },
+                "linear": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "match": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 20000
+                        },
+                        "state": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 200
+                        },
+                        "linkedBySentry": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "possibleMatch": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 20
+                    }
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "level",
+                "count",
+                "users",
+                "firstSeen",
+                "lastSeen"
+              ]
+            }
+          },
+          "coverage": {
+            "type": "object",
+            "properties": {
+              "issuesListed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "calls": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "deadlineHit": {
+                "type": "boolean"
+              },
+              "notChecked": {
+                "type": "array",
+                "maxItems": 200,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 20
+                    },
+                    "what": {
+                      "type": "string",
+                      "maxLength": 20000
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "showNames": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "org",
+          "issues"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "title": "one sentence",
+            "type": "string",
+            "maxLength": 300
+          },
+          "issues": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                "shortId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 32
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 120
+                },
+                "culprit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 200
+                },
+                "level": {
+                  "enum": [
+                    "fatal",
+                    "error",
+                    "warning",
+                    "info",
+                    "debug"
+                  ]
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "users": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "firstSeen": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "lastSeen": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "link": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "frames": {
+                  "type": "array",
+                  "maxItems": 5,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "file": {
+                        "type": "string",
+                        "maxLength": 512
+                      },
+                      "function": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 200
+                      },
+                      "line": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1
+                      }
+                    },
+                    "required": [
+                      "file",
+                      "function",
+                      "line"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "codeLocation": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "repository": {
+                      "type": "string",
+                      "maxLength": 140
+                    },
+                    "path": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 512
+                    },
+                    "line": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "owner": {
+                  "type": "object",
+                  "properties": {
+                    "suspectCommit": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "sha": {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        "author": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 80
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
+                    }
+                  },
+                  "required": [
+                    "suspectCommit",
+                    "assignedTo"
+                  ],
+                  "additionalProperties": false
+                },
+                "possibleCauses": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "maxItems": 5,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sha": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "date": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "file": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 512
+                      },
+                      "daysBefore": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "sha",
+                      "date",
+                      "file",
+                      "daysBefore"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "noCommits": {
+                  "enum": [
+                    "no-token",
+                    "no-repository",
+                    "not-checked",
+                    null
+                  ]
+                },
+                "linear": {
+                  "type": "object",
+                  "properties": {
+                    "match": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 120
+                        },
+                        "state": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 40
+                        },
+                        "linkedBySentry": {
+                          "type": "boolean"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "possibleMatch": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 20
+                    }
+                  },
+                  "required": [
+                    "match",
+                    "possibleMatch"
+                  ],
+                  "additionalProperties": false
+                },
+                "draft": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "comment"
+                        },
+                        "on": {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        "body": {
+                          "type": "string",
+                          "maxLength": 4000
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "on",
+                        "body"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "issue"
+                        },
+                        "title": {
+                          "type": "string",
+                          "maxLength": 120
+                        },
+                        "body": {
+                          "type": "string",
+                          "maxLength": 8000
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "title",
+                        "body"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "shortId",
+                "title",
+                "culprit",
+                "level",
+                "count",
+                "users",
+                "firstSeen",
+                "lastSeen",
+                "link",
+                "frames",
+                "codeLocation",
+                "owner",
+                "possibleCauses",
+                "noCommits",
+                "linear",
+                "draft"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "coverage": {
+            "type": "object",
+            "properties": {
+              "issuesListed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "calls": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "deadlineHit": {
+                "type": "boolean"
+              },
+              "notChecked": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 20
+                    },
+                    "what": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "what"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "issuesListed",
+              "calls",
+              "deadlineHit",
+              "notChecked"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "summary",
+          "issues",
+          "coverage"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "fault": {
+    "issueReportService": {
+      "assemble": {
+        "fault": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "title": "specific error reason",
+              "type": "string"
+            },
+            "info": {
+              "title": "detailed error info",
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
