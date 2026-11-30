@@ -56,7 +56,7 @@ test("drafts: a comment on a matched issue, else a new issue; possible causes in
   assert.strictEqual(output.issues[0].draft.kind, 'issue');
   assert.match(output.issues[0].draft.body, /A possible cause: commit bbbbbbb changed src\/app\.js on 2026-11-18, 2 days before this issue was first seen\./);
   assert.match(output.issues[0].draft.body, /Sentry's suspect commit names octocat \(aaaaaaa\)\./);
-  assert.strictEqual(output.summary, '2 Sentry issues in the window, most frequent first: 1 with a Linear issue (a comment drafted for each open one), 1 with none (an issue drafted).');
+  assert.strictEqual(output.summary, '2 Sentry issues in the window, most frequent first: 1 with a Linear issue (a comment drafted); 1 with none (an issue drafted).');
   assert.deepStrictEqual(output.window, WINDOW);
   const none = await run({issues: [issue({noCommits: 'no-token'})]});
   assert.match(none.output.issues[0].draft.body, /No commit could be checked \(no GitHub token\)\./);
@@ -69,7 +69,7 @@ test("a closed match gets a new issue that says so; a possible match is counted 
   const {output} = await run({issues: [closed, maybe, plainOne]});
   assert.deepStrictEqual(output.issues.map((e) => e.draft.kind), ['issue', 'issue', 'issue']);
   assert.match(output.issues[0].draft.body, /Linear issue WEB-9 matched it but is closed\./);
-  assert.strictEqual(output.summary, '3 Sentry issues in the window, most frequent first: 0 with a Linear issue (a comment drafted for each open one), 1 with none (an issue drafted); 1 matched a closed Linear issue (an issue drafted); 1 with a possible match to check (an issue drafted).');
+  assert.strictEqual(output.summary, '3 Sentry issues in the window, most frequent first: 1 with none (an issue drafted); 1 matched a closed Linear issue (an issue drafted); 1 with a possible match to check (an issue drafted).');
 });
 
 test("what it can't take is refused, naming what, never echoing it", async () => {
