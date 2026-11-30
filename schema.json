@@ -356,7 +356,7 @@
                     "string",
                     "null"
                   ],
-                  "maxLength": 120
+                  "maxLength": 80
                 },
                 "culprit": {
                   "type": [

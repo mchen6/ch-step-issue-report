@@ -72,6 +72,16 @@ test("a closed match gets a new issue that says so; a possible match is counted 
   assert.strictEqual(output.summary, '3 Sentry issues in the window, most frequent first: 1 with none (an issue drafted); 1 matched a closed Linear issue (an issue drafted); 1 with a possible match to check (an issue drafted).');
 });
 
+test("the new issue's title: Sentry's short id, then its title cleaned and cut to 80, marked as Sentry's", async () => {
+  const long = 'TypeError: ' + 'x'.repeat(200);
+  const {output} = await run({issues: [issue({title: long}), issue({id: '4540', shortId: null, title: ''})]});
+  const [a, b] = output.issues;
+  assert.ok([...a.title].length <= 80, a.title);
+  assert.ok(a.draft.title.startsWith('Sentry APP-1F: TypeError: x'), a.draft.title);
+  assert.match(a.draft.body, new RegExp("^Sentry's title:" + String.fromCharCode(10) + '> ' + a.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.strictEqual(b.draft.title, 'Sentry issue 4540', 'no short id, no title: the id alone');
+});
+
 test("what it can't take is refused, naming what, never echoing it", async () => {
   for (const [input, why] of [[{issues: Array.from({length: 11}, (_, n) => issue({id: String(n)}))}, /at most 10/], [{issues: [issue({id: 'x1'})]}, /numeric id/],
     [{org: 'Acme Inc', issues: []}, /organisation slug/], [{issues: [issue({count: -1})]}, /counts/], [{issues: [issue({level: 'boom'})]}, /level/],
