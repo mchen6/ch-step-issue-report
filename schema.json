@@ -11,6 +11,25 @@
             "type": "string",
             "maxLength": 50
           },
+          "window": {
+            "title": "the window the issues were read in, two UTC times",
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "to": {
+                "type": "string",
+                "maxLength": 40
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
           "issues": {
             "type": "array",
             "maxItems": 10,
@@ -213,6 +232,9 @@
                         },
                         "linkedBySentry": {
                           "type": "boolean"
+                        },
+                        "open": {
+                          "type": "boolean"
                         }
                       }
                     },
@@ -280,6 +302,7 @@
         },
         "required": [
           "org",
+          "window",
           "issues"
         ],
         "additionalProperties": false
@@ -291,6 +314,25 @@
             "title": "one sentence",
             "type": "string",
             "maxLength": 300
+          },
+          "window": {
+            "title": "the window the issues were read in, two UTC times",
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "to": {
+                "type": "string",
+                "maxLength": 40
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
           },
           "issues": {
             "type": "array",
@@ -522,6 +564,9 @@
                           ],
                           "maxLength": 40
                         },
+                        "open": {
+                          "type": "boolean"
+                        },
                         "linkedBySentry": {
                           "type": "boolean"
                         }
@@ -667,6 +712,7 @@
         },
         "required": [
           "summary",
+          "window",
           "issues",
           "coverage"
         ],

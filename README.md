@@ -10,8 +10,8 @@ tests are in [ch-packs](https://github.com/mchen6/ch-packs) (public).
 
 ## What it does
 
-`issueReportService.assemble` takes what the pack read about at most 10 Sentry issues and returns
-`{summary, issues, coverage}`, most frequent first. A pure function of its input: no disk, no network,
+`issueReportService.assemble` takes the window the pack read and what it read about at most 10 Sentry issues
+in it, and returns `{summary, window, issues, coverage}`, most frequent first. A pure function of its input: no disk, no network,
 no state, and it writes nothing anywhere.
 
 - **Only listed fields leave.** Each entry is built from a fixed list of fields; anything else Sentry sent
@@ -21,8 +21,9 @@ no state, and it writes nothing anywhere.
   images, HTML tags, backticks and @mentions taken out) and cut.
 - **Links are built from ids.** An issue's link is `https://<org>.sentry.io/issues/<id>/`, never a URL Sentry sent.
 - **People by login only.** A name or an e-mail address is dropped unless the caller passes `showNames: true`.
-- **Drafts, not writes.** Each entry carries a draft: a comment for the matched Linear issue, or a new issue
-  with Sentry's title quoted. The person copies it; nothing is posted.
+- **Drafts, not writes.** Each entry carries a draft: a comment for the matched Linear issue when it is open,
+  else a new issue with Sentry's title quoted. Drafts give the window's dates, since they are read in Linear.
+  The person copies a draft; nothing is posted.
 
 ## Development
 
