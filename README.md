@@ -36,9 +36,8 @@ npm test
 npm run validate   # packs the module and runs countinghouse-validate on the tarball
 ```
 
-Pure JavaScript, no native module. Node 24 or later today (the runtime's
-floor); 22.16 once countinghouse's floor shim lands (design). CI runs on
-Linux, macOS and Windows.
+Pure JavaScript, no native module. Node 22.16 or later. CI runs on Linux,
+macOS and Windows, and on Node 22.16 on Linux.
 
 ## Publishing
 

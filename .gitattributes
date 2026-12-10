@@ -1,2 +1,4 @@
 lib/plain.js text eol=lf
 test/plain.sha256 text eol=lf
+entry.schema.json text eol=lf
+test/entry-schema.sha256 text eol=lf

@@ -24,7 +24,7 @@ test("only the allowlisted fields leave; the issue is keyed by its short id; the
   assert.ok(!/the window/.test(e.draft.body), 'a draft says dates, never "the window"');
 });
 
-test("an org slug and a short id take '_' (design sections 2 and 5)", async () => {
+test("an org slug and a short id take '_'", async () => {
   const {output} = await run({org: 'acme_eu-1', issues: [issue({shortId: 'MY_APP-API-1A'})]});
   assert.strictEqual(output.issues[0].link, 'https://acme_eu-1.sentry.io/issues/MY_APP-API-1A');
 });
