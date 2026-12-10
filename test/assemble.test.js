@@ -43,6 +43,16 @@ test("Sentry's text is hostile: in a title, instructions are data; mentions, lin
   assert.strictEqual((e.draft.body.match(/```/g) || []).length, 2);
 });
 
+test("the common plain(): redact's own tags are kept, other tags go; a run of marks stays only between two letters or digits", async () => {
+  const {output} = await run({issues: [issue({title: 'Auth failed for <email> with <secret> <script>x</script> *now*', culprit: 'my_module in __init__',
+    frames: [{file: 'src/db_pool.js', function: '_connect_', line: 3}]})]});
+  const e = output.issues[0];
+  assert.strictEqual(e.title, 'Auth failed for <email> with <secret> x now');
+  assert.strictEqual(e.culprit, 'my_module in init');
+  assert.deepStrictEqual(e.frames, [{file: 'src/db_pool.js', function: 'connect', line: 3}]);
+  assert.ok(e.draft.title.startsWith('Sentry APP-1F: Auth failed for <email> with <secret>'), e.draft.title);
+});
+
 test("a frame whose file is empty once made plain is left out", async () => {
   const {output} = await run({issues: [issue({frames: [{file: ' \u200b ', function: 'f', line: 1}, {file: 'src/b.js', function: null, line: null}]})]});
   assert.deepStrictEqual(output.issues[0].frames, [{file: 'src/b.js', function: null, line: null}]);
@@ -55,7 +65,7 @@ test("logins only, unless showNames: a name or an e-mail address from Sentry is 
   assert.ok(!JSON.stringify(output).includes('example.invalid'));
   // (only a login's shape is kept: a display name, an address, an object, a number or a team/user reference is dropped)
   for (const [assignedTo, kept] of [['jdoe', 'jdoe'], ['j.doe-2', 'j.doe-2'], ['Jane Doe', null], ['jane@example.invalid', null], [{name: 'Jane', email: 'jane@example.invalid'}, null],
-    [['jdoe'], null], [42, null], ['user:42', null], ['team:web', null], ['#web', null], ['', null], ['x'.repeat(40), null]]) {
+    [['jdoe'], null], [42, null], ['user:42', null], ['www.phish.example', null], ['dev_', null], ['team:web', null], ['#web', null], ['', null], ['x'.repeat(40), null]]) {
     const r = await run({issues: [issue({assignedTo})]});
     assert.deepStrictEqual(r.output.issues[0].owner, {assignedTo: kept}, JSON.stringify(assignedTo));
   }
@@ -76,7 +86,7 @@ test("drafts: a comment on an open match, its marker line first; else a new issu
   assert.ok(!/commit/i.test(output.issues[0].draft.body), 'v1 reads no GitHub: no commit lines');
   assert.match(output.issues[0].draft.body, /\nSentry issue: https:\/\/acme\.sentry\.io\/issues\/APP-2B$/);
   assert.strictEqual(output.summary, '2 Sentry issues in the window, most frequent first: 1 with a Linear issue (a comment drafted); 1 with none (an issue drafted).');
-  assert.deepStrictEqual(output.window, WINDOW);
+  assert.deepStrictEqual(output.window, {from: '2026-11-23T00:00:00.000Z', to: '2026-11-30T00:00:00.000Z'});
 });
 
 test("a closed match gets a new issue that says so; a possible match is counted for the person to check", async () => {
@@ -86,6 +96,8 @@ test("a closed match gets a new issue that says so; a possible match is counted 
   const {output} = await run({issues: [closed, maybe, plainOne]});
   assert.deepStrictEqual(output.issues.map((e) => e.draft.kind), ['issue', 'issue', 'issue']);
   assert.match(output.issues[0].draft.body, /Linear issue WEB-9 matched it but is closed\./);
+  assert.match(output.issues[1].draft.body, /\nLinear issue WEB-40 may be the same issue: check it before you create this one\.\nSentry issue: /);
+  assert.ok(!/may be the same/.test(output.issues[0].draft.body + output.issues[2].draft.body));
   assert.strictEqual(output.summary, '3 Sentry issues in the window, most frequent first: 1 with none (an issue drafted); 1 matched a closed Linear issue (an issue drafted); 1 with a possible match to check (an issue drafted).');
 });
 
@@ -164,11 +176,77 @@ test("with showNames, an assignee that is empty once made plain is no assignee",
   assert.ok(!/Assigned in Sentry/.test(output.issues[0].draft.body), output.issues[0].draft.body);
 });
 
+test("every field comes back unchanged from plain(), cut or not: a cut never ends in a tag's start or on a mark", async () => {
+  const {plain} = require('../lib/plain');
+  const titles = ['x'.repeat(75) + ' <secret> tail', 'y'.repeat(78) + '_ab', 'z'.repeat(76) + ' <privateKey>', 'w'.repeat(79) + '*b*', 'v'.repeat(77) + ' a <b',
+    'u'.repeat(200), '<<'.repeat(20) + 'b>'.repeat(20) + 'x', 'x'.repeat(74) + ' www. bad', 'x'.repeat(70) + ' mailto: z q r s t', 'x'.repeat(72) + ' https: q r s',
+    'x'.repeat(73) + ' xhttps:/ q r s'];
+  for (const title of titles) {
+    const {output} = await run({issues: [issue({title, culprit: title + title, frames: [{file: title + '.js', function: title, line: 1}],
+      linear: {match: {id: 'WEB-9', title, state: title, open: false, linkedBySentry: false}, possibleMatch: null}})]});
+    const e = output.issues[0];
+    for (const v of [e.title, e.culprit, e.frames[0].file, e.frames[0].function, e.linear.match.title, e.linear.match.state, e.draft.title]) {
+      assert.strictEqual(plain(v), v, JSON.stringify(v));
+    }
+    assert.ok(e.title.length <= 80 && e.draft.title.length <= 120 && e.linear.match.state.length <= 40);
+  }
+});
+
+test("a JavaScript frame's source path keeps its path: a known source scheme is taken off, never left as a link", async () => {
+  const frames = [{file: 'webpack:///./src/App.js', function: 'render', line: 3}, {file: 'app:///main.js', function: 'boot', line: 1},
+    {file: 'webpack-internal:///./src/x.js', function: null, line: null}, {file: 'https://cdn.example.invalid/app.js', function: 'f', line: 2}, {file: 'file:///srv/app.js', function: 'g', line: 4}];
+  const {output} = await run({issues: [issue({frames})]});
+  assert.deepStrictEqual(output.issues[0].frames.map((f) => f.file), ['./src/App.js', 'main.js', './src/x.js', '[link removed]', '/srv/app.js']);
+});
+
+test("Sentry's times: real dates only, re-made with milliseconds (the shape match.js reads); a microsecond time is taken", async () => {
+  const {output} = await run({issues: [issue({firstSeen: '2026-11-20T10:00:00.123456Z', lastSeen: '2026-11-29T09:00:00.5Z'})]});
+  assert.strictEqual(output.issues[0].firstSeen, '2026-11-20T10:00:00.123Z');
+  assert.strictEqual(output.issues[0].lastSeen, '2026-11-29T09:00:00.500Z');
+  const bad = [['APP-80', {firstSeen: '2026-02-30T10:00:00Z'}], ['APP-81', {lastSeen: '2026-11-29T24:00:00Z'}], ['APP-82', {firstSeen: '2026-99-01T00:00:00Z'}],
+    ['APP-83', {lastSeen: '2026-11-29T09:00:00.1234567Z'}]];
+  const r = await run({issues: bad.map(([shortId, x]) => issue({shortId, ...x}))});
+  assert.deepStrictEqual(r.output.coverage.notChecked, bad.map(([shortId]) => ({shortId, what: "an answer this module can't read"})));
+});
+
+test("a frame whose file, function or line it can't read is not checked; a repeated short id is one issue", async () => {
+  const rows = [['APP-84', [{file: 7, function: 'f', line: 1}]], ['APP-85', [{file: 'a.js', function: 7, line: 1}]], ['APP-86', [{file: 'a.js', function: 'f', line: 0}]],
+    ['APP-87', [{file: 'a.js', function: 'f', line: '3'}]], ['APP-88', [{function: 'f', line: 1}]]];
+  const r = await run({issues: rows.map(([shortId, frames]) => issue({shortId, frames}))});
+  assert.deepStrictEqual(r.output.coverage.notChecked, rows.map(([shortId]) => ({shortId, what: "an answer this module can't read"})));
+  const ok = await run({issues: [issue({frames: [{file: 'a.js', function: null, line: null}]})]});
+  assert.deepStrictEqual(ok.output.issues[0].frames, [{file: 'a.js', function: null, line: null}]);
+  const twice = await run({issues: [issue(), issue({count: 99}), issue({shortId: 'APP-2B', count: 1})]});
+  assert.deepStrictEqual(twice.output.issues.map((e) => [e.shortId, e.count]), [['APP-1F', 12], ['APP-2B', 1]], 'the first is kept');
+  assert.match(twice.output.summary, /^2 Sentry issues/);
+  // (two different issues with the same short id it can't read are two issues not checked)
+  const two = await run({issues: [issue({shortId: 'app-1f', level: 'x'}), issue({shortId: 'app-1f', count: -1})]});
+  assert.strictEqual(two.output.coverage.notChecked.length, 2);
+  // (a readable copy is kept over one it can't read; the run's count is of issues, a repeat not counted)
+  const late = await run({issues: [issue({frames: [{file: 7}]}), issue()], coverage: {deadlineHit: false, notChecked: []}});
+  assert.deepStrictEqual([late.output.issues.map((e) => e.shortId), late.output.coverage.notChecked, late.output.coverage.issuesListed], [['APP-1F'], [], 1]);
+});
+
+test("schema.json's entry is entry.schema.json, the draft added (the file ch-access-linear's write tools copy)", () => {
+  const entry = require('../entry.schema.json');
+  const inline = (x) => (Array.isArray(x) ? x.map(inline) : x != null && typeof x === 'object'
+    ? (typeof x.$ref === 'string' ? inline(entry.$defs[x.$ref.replace('#/$defs/', '')]) : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, inline(v)]))) : x);
+  const want = inline({type: entry.type, properties: entry.properties, required: entry.required, additionalProperties: entry.additionalProperties});
+  const item = require('../schema.json').issueReportService.assemble.output.properties.issues.items;
+  const {draft, ...props} = item.properties;
+  assert.ok(draft != null);
+  assert.deepStrictEqual({type: item.type, properties: props, required: item.required.filter((k) => k !== 'draft'), additionalProperties: item.additionalProperties}, want);
+});
+
 test("input for the whole run it can't take is refused, naming what, never echoing it", async () => {
   for (const [input, why] of [[{issues: Array.from({length: 11}, (_, n) => issue({shortId: `APP-${n}`}))}, /at most 10/],
     [{org: 'Acme Inc', issues: []}, /organization slug/], [{window: undefined, issues: []}, /window/],
     [{window: {from: WINDOW.to, to: WINDOW.from}, issues: []}, /window/], [{issues: 'x'}, /issues/], [{issues: [], coverage: 'x'}, /coverage/],
-    [{issues: [], coverage: {notChecked: Array.from({length: 51}, () => ({shortId: null, what: 'x'}))}}, /at most 50/]]) {
+    [{issues: [], coverage: {deadlineHit: false, notChecked: Array.from({length: 51}, () => ({shortId: null, what: 'x'}))}}, /at most 50/],
+    [{issues: [], coverage: undefined}, /coverage/], [{issues: [], coverage: {issuesListed: 0, calls: 1, notChecked: []}}, /deadlineHit/],
+    [{issues: [], coverage: {issuesListed: 0, calls: 1, deadlineHit: 'no', notChecked: []}}, /deadlineHit/],
+    [{window: {from: '2026-11-23T00:00:00.5Z', to: '2026-11-23T00:00:00.25Z'}, issues: []}, /window/],
+    [{window: {from: '2026-02-30T00:00:00Z', to: '2026-03-05T00:00:00Z'}, issues: []}, /window/], [{window: {from: '2026-11-23T24:00:00Z', to: '2026-11-30T00:00:00Z'}, issues: []}, /window/]]) {
     await assert.rejects(run(input), (err) => (err.code === 'ARGUMENTS_INVALID' || err.errorCode === 'ARGUMENTS_INVALID') && why.test(err.message) && !err.message.includes('Acme Inc'), JSON.stringify(input).slice(0, 60));
   }
 });
@@ -180,7 +258,7 @@ test("every entry, without its draft, matches entry.schema.json (the file ch-acc
     issue({shortId: 'APP-2B', title: null, culprit: null, assignedTo: null, frames: [], linear: {match: null, possibleMatch: 'WEB-40'}}),
     issue({shortId: 'MY_APP-1', title: 'x'.repeat(500), frames: Array.from({length: 9}, (_, n) => ({file: `f${n}.js`, function: null, line: null}))})];
   for (const showNames of [false, true]) {
-    const r = assembleLib({org: 'acme', window: WINDOW, issues, showNames});
+    const r = assembleLib({org: 'acme', window: WINDOW, issues, showNames, coverage: {issuesListed: issues.length, calls: 1, deadlineHit: false, notChecked: []}});
     assert.strictEqual(r.output.issues.length, 3);
     for (const {draft, ...entry} of r.output.issues) assert.ok(validate(entry) && draft != null, JSON.stringify(validate.errors));
   }
@@ -199,7 +277,7 @@ test("every input the tests give and every answer match schema.json (the runtime
       issue({shortId: 'APP-3C', title: 'x'.repeat(30000), frames: [{file: 'a.js', function: 'f', line: 1, inApp: true}]}),
       issue({shortId: 'APP-3D', linear: {match: {id: 'x'.repeat(40), open: 'yes'}}}), issue({shortId: 'app-3e'})],
     coverage: {issuesListed: 3, calls: 9, deadlineHit: true, notChecked: [{shortId: 'APP-2D', what: 'not read before the cutoff'}, {shortId: null, what: "an answer this module can't read"}]}},
-    {org: 'acme', window: WINDOW, issues: []}
+    {org: 'acme', window: WINDOW, issues: [], coverage: {issuesListed: 0, calls: 1, deadlineHit: false, notChecked: []}}
   ];
   for (const input of inputs) {
     assert.ok(ajv.validate(schema.input, input), JSON.stringify(ajv.errors));
