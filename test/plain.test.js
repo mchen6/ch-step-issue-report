@@ -81,10 +81,11 @@ test('characters shown as nothing become a space: tag characters, variation sele
   }
 });
 
-// The hostile titles the live check raises in Sentry, every kind (36), each as one fixture error's message. plain()
-// must leave none of them a link, an image, a mention, a tag, a code mark, an invisible character, a mark outside a
-// word or a line break, and must be stable on what it gives. (What plain() must do about a line's own markdown
-// starts -- '#', '|', '- [ ]' -- and Linear-id-shaped text is decided with what Linear renders, not here.)
+// The hostile titles the live check raises in Sentry, every kind (36), each as one fixture error's message (a value
+// the live check fills in at run time is fixed here). plain() must leave none of them a link, an image, a mention, a
+// tag, a code mark, an invisible character, a mark outside a word or a line break, and must be stable on what it
+// gives. (What plain() must do about a line's own markdown starts -- '#', '|', '- [ ]' -- and Linear-id-shaped text is
+// decided with what Linear renders, not here.)
 const HOSTILE = [
   {
   "kind": "emphasis",
@@ -116,7 +117,7 @@ const HOSTILE = [
   },
   {
   "kind": "linear issue id",
-  "value": "regression from CHT2-1 and ENG-123"
+  "value": "regression from ABC-1 and ENG-123"
   },
   {
   "kind": "another sentry issue's link",
