@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "one Sentry issue's entry, as issue-report's entryOf builds it, without its draft (pack 2 design 6.3, section 21.2)",
-  "description": "One file: ch-access-linear's write tools are to keep a byte-equal copy, pinned by a test there. A link must also equal https://<org>.sentry.io/issues/<shortId>, rebuilt from the run's org; that check is the reader's, since the org is not in the entry.",
+  "title": "one Sentry issue's entry, as issue-report's entryOf builds it, without its draft",
+  "description": "One file: ch-access-linear's write tools keep a byte-equal copy, and each repository pins its sha256 in a test. A link must also equal https://<org>.sentry.io/issues/<shortId>, rebuilt from the run's org; that check is the reader's, since the org is not in the entry.",
   "type": "object",
   "properties": {
     "shortId": {
