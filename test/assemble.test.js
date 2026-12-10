@@ -285,3 +285,19 @@ test("every input the tests give and every answer match schema.json (the runtime
     assert.ok(ajv.validate(schema.output, output), JSON.stringify(ajv.errors));
   }
 });
+
+test('draftOf is exported, and it is what composes each entry\'s draft: a new issue, a comment on an open match, a closed match and a possible match', async () => {
+  const {draftOf} = require('../lib/issue-report');
+  assert.strictEqual(typeof draftOf, 'function');
+  const open = {match: {id: 'ENG-41', title: 'Checkout times out', state: 'In Progress', open: true, linkedBySentry: false}, possibleMatch: null};
+  const closed = {match: {...open.match, id: 'ENG-42', state: 'Done', open: false}, possibleMatch: null};
+  const possible = {match: null, possibleMatch: 'ENG-43'};
+  const {output} = await run({issues: [issue(), issue({shortId: 'APP-2A', linear: open}), issue({shortId: 'APP-2B', linear: closed}),
+    issue({shortId: 'APP-2C', linear: possible})]});
+  for (const e of output.issues) {
+    const {draft, ...entry} = e;
+    assert.deepStrictEqual(draftOf(entry, {org: 'acme', window: output.window}), draft, e.shortId);
+  }
+  assert.deepStrictEqual(output.issues.map((e) => e.draft.kind), ['issue', 'comment', 'issue', 'issue']);
+  assert.ok(output.issues[2].draft.body.includes('ENG-42') && output.issues[3].draft.body.includes('ENG-43'), 'the closed and the possible match are named');
+});
