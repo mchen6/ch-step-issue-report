@@ -21,7 +21,7 @@ no state, and it writes nothing anywhere.
   images, HTML tags, backticks and @mentions taken out) and cut.
 - **Links are built from ids.** An issue's link is `https://<org>.sentry.io/issues/<short id>`, never a URL Sentry sent.
 - **One issue at a time.** An issue it can't read is listed in `coverage.notChecked` with a fixed reason, and the others are
-  assembled. Only input for the whole run (the org, the window, the list itself) is refused.
+  assembled. Only input for the whole run (the org, the window, the list itself, and the read's coverage, whether it was cut short included) is refused.
 - **People by a one-word name only.** A person is named only by a one-word name, such as a login (no spaces, '@' or ':');
   anything else is dropped unless the caller passes `showNames: true`.
 - **Drafts, not writes.** Each entry carries a draft: a comment for the matched Linear issue when it is open,
