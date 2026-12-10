@@ -136,6 +136,34 @@ test("one issue it can't read goes to coverage.notChecked with a fixed reason; t
   assert.strictEqual(output.summary, "11 Sentry issues in the window, most frequent first: 1 with none (an issue drafted); 10 not checked (see coverage).", 'every issue seen is counted');
 });
 
+test("with both of Linear's keys sent, a match it can't read, unreadable counts or times, or frames it can't read are each not checked", async () => {
+  const U = "an answer this module can't read";
+  const rows = [
+    [issue({shortId: 'APP-70', linear: {match: {id: 'web 1', title: 'x', state: 'Todo', open: true}, possibleMatch: null}})],
+    [issue({shortId: 'APP-71', linear: {match: {id: 'WEB-1', title: 'x', state: 'Todo', open: 'yes'}, possibleMatch: null}})],
+    [issue({shortId: 'APP-72', linear: {match: {id: 'WEB-1', title: 'x', state: 'Todo'}, possibleMatch: null}})],
+    [issue({shortId: 'APP-73', linear: {match: 'WEB-1', possibleMatch: null}})],
+    [issue({shortId: 'APP-74', linear: {possibleMatch: 'WEB-2'}})],
+    [issue({shortId: 'APP-75', users: '3'})],
+    [issue({shortId: 'APP-76', firstSeen: 'last week'})],
+    [issue({shortId: 'APP-77', frames: 'src/app.js:42'})],
+    [issue({shortId: 'APP-78', frames: ['x', 1, null, [], 'y', {file: 'src/app.js', function: 'run', line: 42}]})],
+    [issue({shortId: 'APP-79', frames: [{file: 'src/app.js', function: 'run', line: 42}, 'junk']})]
+  ];
+  const {output} = await run({issues: rows.map(([i]) => i)});
+  assert.deepStrictEqual(output.issues, []);
+  assert.deepStrictEqual(output.coverage.notChecked, rows.map(([i]) => ({shortId: i.shortId, what: U})));
+  // (no frames at all is an issue with no frames, not one it can't read)
+  const empty = await run({issues: [issue({frames: []})]});
+  assert.deepStrictEqual(empty.output.issues[0].frames, []);
+});
+
+test("with showNames, an assignee that is empty once made plain is no assignee", async () => {
+  const {output} = await run({issues: [issue({assignedTo: ' \u200b <b></b> '})], showNames: true});
+  assert.deepStrictEqual(output.issues[0].owner, {assignedTo: null});
+  assert.ok(!/Assigned in Sentry/.test(output.issues[0].draft.body), output.issues[0].draft.body);
+});
+
 test("input for the whole run it can't take is refused, naming what, never echoing it", async () => {
   for (const [input, why] of [[{issues: Array.from({length: 11}, (_, n) => issue({shortId: `APP-${n}`}))}, /at most 10/],
     [{org: 'Acme Inc', issues: []}, /organization slug/], [{window: undefined, issues: []}, /window/],
