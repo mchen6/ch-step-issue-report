@@ -19,7 +19,9 @@ no state, and it writes nothing anywhere.
 - **Sentry's text is data.** Anyone holding a browser project's public DSN can send events, and an issue's
   title is its exception message. Titles, culprits and frames are made plain (invisible characters, links,
   images, HTML tags, backticks and @mentions taken out) and cut.
-- **Links are built from ids.** An issue's link is `https://<org>.sentry.io/issues/<id>/`, never a URL Sentry sent.
+- **Links are built from ids.** An issue's link is `https://<org>.sentry.io/issues/<short id>`, never a URL Sentry sent.
+- **One issue at a time.** An issue it can't read is listed in `coverage.notChecked` with a fixed reason, and the others are
+  assembled. Only input for the whole run (the org, the window, the list itself) is refused.
 - **People by login only.** A name or an e-mail address is dropped unless the caller passes `showNames: true`.
 - **Drafts, not writes.** Each entry carries a draft: a comment for the matched Linear issue when it is open,
   else a new issue with Sentry's title quoted. Drafts give the window's dates, since they are read in Linear.

@@ -3,24 +3,30 @@ const test = require('node:test');
 const assert = require('node:assert');
 require('./support');
 const assemble = require('../handlers/issueReportService/assemble');
-const SHA = 'a'.repeat(40);
-const issue = (extra = {}) => ({id: '4521', shortId: 'APP-1F', title: 'TypeError: x is undefined', culprit: 'src/app.js in run', level: 'error',
+const {assemble: assembleLib} = require('../lib/issue-report');
+// one issue as ch-access-sentry's recentIssues answers it (its fields, its link included)
+const issue = (extra = {}) => ({shortId: 'APP-1F', link: 'https://acme.sentry.io/issues/APP-1F', title: 'TypeError: x is undefined', culprit: 'src/app.js in run', level: 'error',
   count: 12, users: 3, firstSeen: '2026-11-20T10:00:00Z', lastSeen: '2026-11-29T09:00:00Z',
-  frames: [{file: 'src/app.js', function: 'run', line: 42}], codeLocation: {repository: 'acme/app', path: 'src/app.js', line: 42},
-  suspectCommit: {sha: SHA, author: 'octocat', message: 'never passed on'}, assignedTo: 'team-web', ...extra});
+  frames: [{file: 'src/app.js', function: 'run', line: 42}], assignedTo: 'team-web', linear: {match: null, possibleMatch: null}, ...extra});
 const WINDOW = {from: '2026-11-23T00:00:00Z', to: '2026-11-30T00:00:00Z'};
-const run = (input) => assemble({org: 'acme', window: WINDOW, coverage: {issuesListed: 1, calls: 4}, ...input});
+const run = (input) => assemble({org: 'acme', window: WINDOW, coverage: {issuesListed: 1, calls: 4, deadlineHit: false, notChecked: []}, ...input});
 
-test("only the allowlisted fields leave; the link is built from ids; counts said as Sentry's", async () => {
-  const {output} = await run({issues: [issue({extraField: 'x', link: 'https://evil.example.invalid/'})]});
+test("only the allowlisted fields leave; the issue is keyed by its short id; the link is rebuilt from the org and the short id, no slash", async () => {
+  const {output} = await run({issues: [issue({extraField: 'x', id: '4521', link: 'https://evil.example.invalid/', suspectCommit: {sha: 'a'.repeat(40), author: 'x', message: 'never passed on'}})]});
   const e = output.issues[0];
-  assert.deepStrictEqual(Object.keys(e), ['id', 'shortId', 'title', 'culprit', 'level', 'count', 'users', 'firstSeen', 'lastSeen', 'link', 'frames',
-    'codeLocation', 'owner', 'possibleCauses', 'noCommits', 'linear', 'draft']);
-  assert.strictEqual(e.link, 'https://acme.sentry.io/issues/4521/');
-  assert.ok(!JSON.stringify(output).includes('never passed on'), 'a commit message never leaves');
-  assert.ok(!JSON.stringify(output).includes('evil.example.invalid'));
+  assert.deepStrictEqual(Object.keys(e), ['shortId', 'title', 'culprit', 'level', 'count', 'users', 'firstSeen', 'lastSeen', 'link', 'frames', 'owner', 'linear', 'draft']);
+  assert.strictEqual(e.shortId, 'APP-1F');
+  assert.strictEqual(e.link, 'https://acme.sentry.io/issues/APP-1F');
+  assert.ok(!JSON.stringify(output).includes('never passed on'), 'nothing outside the allowlist leaves');
+  assert.ok(!JSON.stringify(output).includes('evil.example.invalid'), "the caller's link is never taken");
+  assert.ok(!JSON.stringify(output).includes('4521'), 'no numeric id');
   assert.match(e.draft.body, /12 events from 2026-11-23 to 2026-11-30, 3 users affected \(Sentry's counts\)\. First seen 2026-11-20, last seen 2026-11-29\./);
   assert.ok(!/the window/.test(e.draft.body), 'a draft says dates, never "the window"');
+});
+
+test("an org slug and a short id take '_' (design sections 2 and 5)", async () => {
+  const {output} = await run({org: 'acme_eu-1', issues: [issue({shortId: 'MY_APP-API-1A'})]});
+  assert.strictEqual(output.issues[0].link, 'https://acme_eu-1.sentry.io/issues/MY_APP-API-1A');
 });
 
 test("Sentry's text is hostile: in a title, instructions are data; mentions, links, images, tags and fences are taken out", async () => {
@@ -37,35 +43,46 @@ test("Sentry's text is hostile: in a title, instructions are data; mentions, lin
   assert.strictEqual((e.draft.body.match(/```/g) || []).length, 2);
 });
 
+test("a frame whose file is empty once made plain is left out", async () => {
+  const {output} = await run({issues: [issue({frames: [{file: ' \u200b ', function: 'f', line: 1}, {file: 'src/b.js', function: null, line: null}]})]});
+  assert.deepStrictEqual(output.issues[0].frames, [{file: 'src/b.js', function: null, line: null}]);
+});
+
 test("logins only, unless showNames: a name or an e-mail address from Sentry is dropped", async () => {
-  const named = issue({suspectCommit: {sha: SHA, author: 'Jane Doe <jane@example.invalid>'}, assignedTo: 'jane@example.invalid'});
+  const named = issue({assignedTo: 'jane@example.invalid'});
   const {output} = await run({issues: [named]});
-  assert.deepStrictEqual(output.issues[0].owner, {suspectCommit: {sha: SHA, author: null}, assignedTo: null});
+  assert.deepStrictEqual(output.issues[0].owner, {assignedTo: null});
   assert.ok(!JSON.stringify(output).includes('example.invalid'));
+  // (only a login's shape is kept: a display name, an address, an object, a number or a team/user reference is dropped)
+  for (const [assignedTo, kept] of [['jdoe', 'jdoe'], ['j.doe-2', 'j.doe-2'], ['Jane Doe', null], ['jane@example.invalid', null], [{name: 'Jane', email: 'jane@example.invalid'}, null],
+    [['jdoe'], null], [42, null], ['user:42', null], ['team:web', null], ['#web', null], ['', null], ['x'.repeat(40), null]]) {
+    const r = await run({issues: [issue({assignedTo})]});
+    assert.deepStrictEqual(r.output.issues[0].owner, {assignedTo: kept}, JSON.stringify(assignedTo));
+  }
   const shown = await run({issues: [named], showNames: true});
   assert.ok(shown.output.issues[0].owner.assignedTo.includes('jane'), 'with showNames: shown, plain and cut');
 });
 
-test("drafts: a comment on a matched issue, else a new issue; possible causes in business's words", async () => {
-  const matched = issue({linear: {match: {id: 'WEB-12', title: 'App crash', state: 'In Progress', open: true, linkedBySentry: true}}});
-  const caused = issue({id: '4522', count: 30, possibleCauses: [{sha: 'b'.repeat(40), date: '2026-11-18T08:00:00Z', file: 'src/app.js', daysBefore: 2}]});
-  const {output} = await run({issues: [matched, caused]});
-  assert.deepStrictEqual(output.issues.map((e) => e.id), ['4522', '4521'], 'most frequent first');
+test("drafts: a comment on an open match, its marker line first; else a new issue", async () => {
+  const matched = issue({linear: {match: {id: 'WEB-12', title: 'App crash', state: 'In Progress', open: true, linkedBySentry: true}, possibleMatch: null}});
+  const other = issue({shortId: 'APP-2B', count: 30});
+  const {output} = await run({issues: [matched, other]});
+  assert.deepStrictEqual(output.issues.map((e) => e.shortId), ['APP-2B', 'APP-1F'], 'most frequent first');
   assert.deepStrictEqual([output.issues[1].draft.kind, output.issues[1].draft.on], ['comment', 'WEB-12']);
-  assert.strictEqual(output.issues[1].draft.body, "New events of APP-1F: 12 events from 2026-11-23 to 2026-11-30, 3 users affected (Sentry's counts); last seen 2026-11-29.\nSentry issue: https://acme.sentry.io/issues/4521/");
+  assert.strictEqual(output.issues[1].draft.body, 'Added by countinghouse from Sentry; events through 2026-11-29\n'
+    + "New events of APP-1F: 12 events from 2026-11-23 to 2026-11-30, 3 users affected (Sentry's counts); last seen 2026-11-29.\nSentry issue: https://acme.sentry.io/issues/APP-1F");
   assert.strictEqual(output.issues[0].draft.kind, 'issue');
-  assert.match(output.issues[0].draft.body, /A possible cause: commit bbbbbbb changed src\/app\.js on 2026-11-18, 2 days before this issue was first seen\./);
-  assert.match(output.issues[0].draft.body, /Sentry's suspect commit names octocat \(aaaaaaa\)\./);
+  assert.match(output.issues[0].draft.body, /Assigned in Sentry to team-web\./);
+  assert.ok(!/commit/i.test(output.issues[0].draft.body), 'v1 reads no GitHub: no commit lines');
+  assert.match(output.issues[0].draft.body, /\nSentry issue: https:\/\/acme\.sentry\.io\/issues\/APP-2B$/);
   assert.strictEqual(output.summary, '2 Sentry issues in the window, most frequent first: 1 with a Linear issue (a comment drafted); 1 with none (an issue drafted).');
   assert.deepStrictEqual(output.window, WINDOW);
-  const none = await run({issues: [issue({noCommits: 'no-token'})]});
-  assert.match(none.output.issues[0].draft.body, /No commit could be checked \(no GitHub token\)\./);
 });
 
 test("a closed match gets a new issue that says so; a possible match is counted for the person to check", async () => {
-  const closed = issue({linear: {match: {id: 'WEB-9', title: 'Old crash', state: 'Done', open: false, linkedBySentry: false}}});
-  const maybe = issue({id: '4530', count: 2, linear: {match: null, possibleMatch: 'WEB-40'}});
-  const plainOne = issue({id: '4531', count: 1});
+  const closed = issue({linear: {match: {id: 'WEB-9', title: 'Old crash', state: 'Done', open: false, linkedBySentry: false}, possibleMatch: null}});
+  const maybe = issue({shortId: 'APP-30', count: 2, linear: {match: null, possibleMatch: 'WEB-40'}});
+  const plainOne = issue({shortId: 'APP-31', count: 1});
   const {output} = await run({issues: [closed, maybe, plainOne]});
   assert.deepStrictEqual(output.issues.map((e) => e.draft.kind), ['issue', 'issue', 'issue']);
   assert.match(output.issues[0].draft.body, /Linear issue WEB-9 matched it but is closed\./);
@@ -74,20 +91,70 @@ test("a closed match gets a new issue that says so; a possible match is counted 
 
 test("the new issue's title: Sentry's short id, then its title cleaned and cut to 80, marked as Sentry's", async () => {
   const long = 'TypeError: ' + 'x'.repeat(200);
-  const {output} = await run({issues: [issue({title: long}), issue({id: '4540', shortId: null, title: ''})]});
+  const {output} = await run({issues: [issue({title: long}), issue({shortId: 'APP-40', title: ''})]});
   const [a, b] = output.issues;
   assert.ok([...a.title].length <= 80, a.title);
   assert.ok(a.draft.title.startsWith('Sentry APP-1F: TypeError: x'), a.draft.title);
   assert.match(a.draft.body, new RegExp("^Sentry's title:" + String.fromCharCode(10) + '> ' + a.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  assert.strictEqual(b.draft.title, 'Sentry issue 4540', 'no short id, no title: the id alone');
+  assert.strictEqual(b.draft.title, 'Sentry APP-40', 'no title: the short id alone');
 });
 
-test("what it can't take is refused, naming what, never echoing it", async () => {
-  for (const [input, why] of [[{issues: Array.from({length: 11}, (_, n) => issue({id: String(n)}))}, /at most 10/], [{issues: [issue({id: 'x1'})]}, /numeric id/],
-    [{org: 'Acme Inc', issues: []}, /organisation slug/], [{issues: [issue({count: -1})]}, /counts/], [{issues: [issue({level: 'boom'})]}, /level/],
-    [{issues: [issue({lastSeen: 'yesterday'})]}, /lastSeen/], [{window: undefined, issues: []}, /window/],
-    [{window: {from: WINDOW.to, to: WINDOW.from}, issues: []}, /window/], [{issues: [issue({linear: {match: {id: 'WEB-1'}}})]}, /whether it is open/]]) {
+test("one issue it can't read goes to coverage.notChecked with a fixed reason; the others are assembled", async () => {
+  const earlier = {shortId: 'APP-90', what: 'not read before the cutoff'};
+  const bad = [
+    [issue({shortId: 'APP-50', level: undefined}), {shortId: 'APP-50', what: "its level couldn't be read"}],
+    [issue({shortId: 'APP-51', level: 'critical'}), {shortId: 'APP-51', what: "its level couldn't be read"}],
+    [issue({shortId: 'app-52'}), {shortId: null, what: "an answer this module can't read"}],
+    [issue({shortId: 'APP'}), {shortId: null, what: "an answer this module can't read"}],
+    [issue({shortId: undefined, id: '4521'}), {shortId: null, what: "an answer this module can't read"}],
+    ['not an issue', {shortId: null, what: "an answer this module can't read"}],
+    [issue({shortId: 'APP-53', count: -1}), {shortId: 'APP-53', what: "an answer this module can't read"}],
+    [issue({shortId: 'APP-54', lastSeen: 'yesterday'}), {shortId: 'APP-54', what: "an answer this module can't read"}],
+    [issue({shortId: 'APP-55', linear: {match: {id: 'WEB-1'}}}), {shortId: 'APP-55', what: "an answer this module can't read"}]
+  ];
+  // (a match or a possible match it can't read, or none sent, is never taken as none: that would draft a duplicate)
+  const unreadMatch = [
+    [issue({shortId: 'APP-58', linear: undefined}), {shortId: 'APP-58', what: "an answer this module can't read"}],
+    [issue({shortId: 'APP-59', linear: null}), {shortId: 'APP-59', what: "an answer this module can't read"}],
+    [issue({shortId: 'APP-5A', linear: {match: null}}), {shortId: 'APP-5A', what: "an answer this module can't read"}],
+    [issue({shortId: 'APP-56', linear: {match: {id: 'web 1', title: 'x', state: 'Todo', open: true}}}), {shortId: 'APP-56', what: "an answer this module can't read"}],
+    [issue({shortId: 'APP-57', linear: {match: null, possibleMatch: 'not an id'}}), {shortId: 'APP-57', what: "an answer this module can't read"}]
+  ];
+  const second = await run({issues: [issue(), ...unreadMatch.map(([i]) => i)]});
+  assert.deepStrictEqual(second.output.issues.map((e) => e.shortId), ['APP-1F']);
+  assert.deepStrictEqual(second.output.coverage.notChecked, unreadMatch.map(([, n]) => n));
+  // (none assembled: the issues seen are still said, never "No Sentry issue")
+  const none = await run({issues: unreadMatch.map(([i]) => i)});
+  assert.strictEqual(none.output.summary, '5 Sentry issues in the window, most frequent first: 5 not checked (see coverage).');
+  // (an earlier step's entry it can't read is kept as one it can't read, never dropped)
+  const earlierBad = await run({issues: [], coverage: {issuesListed: 2, calls: 3, deadlineHit: false, notChecked: ['x', {shortId: 'APP-60', what: ' \u200b '}]}});
+  assert.deepStrictEqual(earlierBad.output.coverage.notChecked, [{shortId: null, what: "an answer this module can't read"}, {shortId: 'APP-60', what: "an answer this module can't read"}]);
+  assert.strictEqual(earlierBad.output.summary, '2 Sentry issues in the window, most frequent first: 2 not checked (see coverage).');
+  const {output} = await run({issues: [issue(), ...bad.map(([i]) => i)].slice(0, 10), coverage: {issuesListed: 12, calls: 9, deadlineHit: true, notChecked: [earlier]}});
+  assert.deepStrictEqual(output.issues.map((e) => e.shortId), ['APP-1F']);
+  assert.deepStrictEqual(output.coverage, {issuesListed: 12, calls: 9, deadlineHit: true, notChecked: [earlier, ...bad.map(([, n]) => n)]});
+  assert.strictEqual(output.summary, "11 Sentry issues in the window, most frequent first: 1 with none (an issue drafted); 10 not checked (see coverage).", 'every issue seen is counted');
+});
+
+test("input for the whole run it can't take is refused, naming what, never echoing it", async () => {
+  for (const [input, why] of [[{issues: Array.from({length: 11}, (_, n) => issue({shortId: `APP-${n}`}))}, /at most 10/],
+    [{org: 'Acme Inc', issues: []}, /organization slug/], [{window: undefined, issues: []}, /window/],
+    [{window: {from: WINDOW.to, to: WINDOW.from}, issues: []}, /window/], [{issues: 'x'}, /issues/], [{issues: [], coverage: 'x'}, /coverage/],
+    [{issues: [], coverage: {notChecked: Array.from({length: 51}, () => ({shortId: null, what: 'x'}))}}, /at most 50/]]) {
     await assert.rejects(run(input), (err) => (err.code === 'ARGUMENTS_INVALID' || err.errorCode === 'ARGUMENTS_INVALID') && why.test(err.message) && !err.message.includes('Acme Inc'), JSON.stringify(input).slice(0, 60));
+  }
+});
+
+test("every entry, without its draft, matches entry.schema.json (the file ch-access-linear's write tools copy)", () => {
+  const Ajv2020 = require('ajv/dist/2020');
+  const validate = new Ajv2020({strict: true, allErrors: true}).compile(require('../entry.schema.json'));
+  const issues = [issue({linear: {match: {id: 'WEB-12', title: 'App crash', state: 'In Progress', open: true, linkedBySentry: true}, possibleMatch: null}}),
+    issue({shortId: 'APP-2B', title: null, culprit: null, assignedTo: null, frames: [], linear: {match: null, possibleMatch: 'WEB-40'}}),
+    issue({shortId: 'MY_APP-1', title: 'x'.repeat(500), frames: Array.from({length: 9}, (_, n) => ({file: `f${n}.js`, function: null, line: null}))})];
+  for (const showNames of [false, true]) {
+    const r = assembleLib({org: 'acme', window: WINDOW, issues, showNames});
+    assert.strictEqual(r.output.issues.length, 3);
+    for (const {draft, ...entry} of r.output.issues) assert.ok(validate(entry) && draft != null, JSON.stringify(validate.errors));
   }
 });
 
@@ -97,9 +164,13 @@ test("every input the tests give and every answer match schema.json (the runtime
   const ajv = new Ajv2020({strict: false});
   const inputs = [
     {org: 'acme', window: WINDOW, issues: [issue({linear: {match: {id: 'WEB-12', title: 'App crash', state: 'In Progress', open: true, linkedBySentry: true}, possibleMatch: null}}),
-      issue({id: '4522', possibleCauses: [{sha: 'b'.repeat(40), date: '2026-11-18T08:00:00Z', file: 'src/app.js', daysBefore: 2}]}),
-      issue({id: '4523', noCommits: 'no-repository', codeLocation: null, suspectCommit: null, assignedTo: null, frames: []})],
-    coverage: {issuesListed: 3, calls: 9, deadlineHit: true, notChecked: [{id: '4523', what: 'commits'}]}},
+      issue({shortId: 'APP-2B', assignedTo: null, frames: []}), issue({shortId: 'APP-2C', level: undefined})],
+    coverage: {issuesListed: 3, calls: 9, deadlineHit: true, notChecked: [{shortId: 'APP-2D', what: 'not read before the cutoff'}, {shortId: null, what: "an answer this module can't read"}]}},
+    // (each issue it can't read passes the runtime's check too, so it reaches notChecked, never a refusal of the run)
+    {org: 'acme', window: WINDOW, issues: [issue(), 'not an issue', issue({shortId: 'APP-3A', count: -1, users: '2'}), issue({shortId: 'APP-3B', level: 'x'.repeat(40), firstSeen: 7}),
+      issue({shortId: 'APP-3C', title: 'x'.repeat(30000), frames: [{file: 'a.js', function: 'f', line: 1, inApp: true}]}),
+      issue({shortId: 'APP-3D', linear: {match: {id: 'x'.repeat(40), open: 'yes'}}}), issue({shortId: 'app-3e'})],
+    coverage: {issuesListed: 3, calls: 9, deadlineHit: true, notChecked: [{shortId: 'APP-2D', what: 'not read before the cutoff'}, {shortId: null, what: "an answer this module can't read"}]}},
     {org: 'acme', window: WINDOW, issues: []}
   ];
   for (const input of inputs) {

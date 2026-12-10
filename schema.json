@@ -34,228 +34,45 @@
             "type": "array",
             "maxItems": 10,
             "items": {
-              "type": "object",
+              "description": "one Sentry issue as ch-access-sentry's recentIssues answers it. Each issue's fields are checked here, not by this schema: an issue this step can't read is listed in coverage.notChecked and the others are assembled",
               "properties": {
-                "id": {
-                  "type": "string",
-                  "maxLength": 20
-                },
                 "shortId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "maxLength": 32
+                  "description": "Sentry's short id, the issue's handle"
+                },
+                "link": {
+                  "description": "ignored: the link is rebuilt from the org and the short id"
                 },
                 "title": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "maxLength": 20000
+                  "description": "Sentry's title"
                 },
                 "culprit": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "maxLength": 20000
+                  "description": "Sentry's culprit"
                 },
                 "level": {
-                  "type": "string",
-                  "maxLength": 10
+                  "description": "fatal, error, warning, info or debug"
                 },
                 "count": {
-                  "type": "integer",
-                  "minimum": 0
+                  "description": "Sentry's event count, a whole number"
                 },
                 "users": {
-                  "type": "integer",
-                  "minimum": 0
+                  "description": "Sentry's count of users affected, a whole number"
                 },
                 "firstSeen": {
-                  "type": "string",
-                  "maxLength": 40
+                  "description": "a UTC time"
                 },
                 "lastSeen": {
-                  "type": "string",
-                  "maxLength": 40
-                },
-                "frames": {
-                  "type": "array",
-                  "maxItems": 100,
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "file": {
-                        "type": "string",
-                        "maxLength": 20000
-                      },
-                      "function": {
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "maxLength": 20000
-                      },
-                      "line": {
-                        "type": [
-                          "integer",
-                          "null"
-                        ],
-                        "minimum": 1
-                      }
-                    },
-                    "additionalProperties": false
-                  }
-                },
-                "codeLocation": {
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "repository": {
-                      "type": "string",
-                      "maxLength": 200
-                    },
-                    "path": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "maxLength": 20000
-                    },
-                    "line": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ],
-                      "minimum": 1
-                    }
-                  }
-                },
-                "suspectCommit": {
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "sha": {
-                      "type": "string",
-                      "maxLength": 64
-                    },
-                    "author": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "maxLength": 500
-                    }
-                  }
+                  "description": "a UTC time"
                 },
                 "assignedTo": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "maxLength": 500
+                  "description": "whom Sentry assigns it to"
                 },
-                "possibleCauses": {
-                  "type": [
-                    "array",
-                    "null"
-                  ],
-                  "maxItems": 20,
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "sha": {
-                        "type": "string",
-                        "maxLength": 64
-                      },
-                      "date": {
-                        "type": "string",
-                        "maxLength": 40
-                      },
-                      "file": {
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "maxLength": 20000
-                      },
-                      "daysBefore": {
-                        "type": "integer",
-                        "minimum": 0
-                      }
-                    },
-                    "additionalProperties": false
-                  }
-                },
-                "noCommits": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "maxLength": 20
+                "frames": {
+                  "description": "the in-app frames, innermost first: {file, function, line}"
                 },
                 "linear": {
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "match": {
-                      "type": [
-                        "object",
-                        "null"
-                      ],
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "maxLength": 20
-                        },
-                        "title": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "maxLength": 20000
-                        },
-                        "state": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "maxLength": 200
-                        },
-                        "linkedBySentry": {
-                          "type": "boolean"
-                        },
-                        "open": {
-                          "type": "boolean"
-                        }
-                      }
-                    },
-                    "possibleMatch": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "maxLength": 20
-                    }
-                  }
+                  "description": "its Linear match: {match: null or {id, title, state, open, linkedBySentry}, possibleMatch: null or a Linear id}"
                 }
-              },
-              "required": [
-                "id",
-                "level",
-                "count",
-                "users",
-                "firstSeen",
-                "lastSeen"
-              ]
+              }
             }
           },
           "coverage": {
@@ -274,23 +91,17 @@
               },
               "notChecked": {
                 "type": "array",
-                "maxItems": 200,
+                "maxItems": 50,
+                "description": "the issues an earlier step could not check: {shortId, what}; an entry this step can't read is kept as one it can't read",
                 "items": {
-                  "type": "object",
                   "properties": {
-                    "id": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "maxLength": 20
+                    "shortId": {
+                      "description": "Sentry's short id, or null"
                     },
                     "what": {
-                      "type": "string",
-                      "maxLength": 20000
+                      "description": "why it was not checked"
                     }
-                  },
-                  "additionalProperties": false
+                  }
                 }
               }
             },
@@ -340,16 +151,9 @@
             "items": {
               "type": "object",
               "properties": {
-                "id": {
-                  "type": "string",
-                  "maxLength": 20
-                },
                 "shortId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "maxLength": 32
+                  "type": "string",
+                  "pattern": "^[A-Z0-9][A-Z0-9_-]{0,49}-[0-9A-Z]{1,12}$"
                 },
                 "title": {
                   "type": [
@@ -376,23 +180,27 @@
                 },
                 "count": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 0,
+                  "maximum": 9007199254740991
                 },
                 "users": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 0,
+                  "maximum": 9007199254740991
                 },
                 "firstSeen": {
                   "type": "string",
-                  "maxLength": 40
+                  "maxLength": 40,
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$"
                 },
                 "lastSeen": {
                   "type": "string",
-                  "maxLength": 40
+                  "maxLength": 40,
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$"
                 },
                 "link": {
                   "type": "string",
-                  "maxLength": 200
+                  "pattern": "^https://[a-z0-9][a-z0-9_-]{0,49}\\.sentry\\.io/issues/[A-Z0-9][A-Z0-9_-]{0,49}-[0-9A-Z]{1,12}$"
                 },
                 "frames": {
                   "type": "array",
@@ -402,6 +210,7 @@
                     "properties": {
                       "file": {
                         "type": "string",
+                        "minLength": 1,
                         "maxLength": 512
                       },
                       "function": {
@@ -416,7 +225,8 @@
                           "integer",
                           "null"
                         ],
-                        "minimum": 1
+                        "minimum": 1,
+                        "maximum": 9007199254740991
                       }
                     },
                     "required": [
@@ -427,56 +237,9 @@
                     "additionalProperties": false
                   }
                 },
-                "codeLocation": {
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "repository": {
-                      "type": "string",
-                      "maxLength": 140
-                    },
-                    "path": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "maxLength": 512
-                    },
-                    "line": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ],
-                      "minimum": 1
-                    }
-                  },
-                  "additionalProperties": false
-                },
                 "owner": {
                   "type": "object",
                   "properties": {
-                    "suspectCommit": {
-                      "type": [
-                        "object",
-                        "null"
-                      ],
-                      "properties": {
-                        "sha": {
-                          "type": "string",
-                          "maxLength": 40
-                        },
-                        "author": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "maxLength": 80
-                        }
-                      },
-                      "additionalProperties": false
-                    },
                     "assignedTo": {
                       "type": [
                         "string",
@@ -486,99 +249,67 @@
                     }
                   },
                   "required": [
-                    "suspectCommit",
                     "assignedTo"
                   ],
                   "additionalProperties": false
-                },
-                "possibleCauses": {
-                  "type": [
-                    "array",
-                    "null"
-                  ],
-                  "maxItems": 5,
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "sha": {
-                        "type": "string",
-                        "maxLength": 40
-                      },
-                      "date": {
-                        "type": "string",
-                        "maxLength": 40
-                      },
-                      "file": {
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "maxLength": 512
-                      },
-                      "daysBefore": {
-                        "type": "integer",
-                        "minimum": 0
-                      }
-                    },
-                    "required": [
-                      "sha",
-                      "date",
-                      "file",
-                      "daysBefore"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "noCommits": {
-                  "enum": [
-                    "no-token",
-                    "no-repository",
-                    "not-checked",
-                    null
-                  ]
                 },
                 "linear": {
                   "type": "object",
                   "properties": {
                     "match": {
-                      "type": [
-                        "object",
-                        "null"
-                      ],
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "maxLength": 20
+                      "oneOf": [
+                        {
+                          "type": "null"
                         },
-                        "title": {
-                          "type": [
-                            "string",
-                            "null"
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[A-Z][A-Z0-9]{0,9}-[0-9]{1,9}$"
+                            },
+                            "title": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 120
+                            },
+                            "state": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 40
+                            },
+                            "open": {
+                              "type": "boolean"
+                            },
+                            "linkedBySentry": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "title",
+                            "state",
+                            "open",
+                            "linkedBySentry"
                           ],
-                          "maxLength": 120
-                        },
-                        "state": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "maxLength": 40
-                        },
-                        "open": {
-                          "type": "boolean"
-                        },
-                        "linkedBySentry": {
-                          "type": "boolean"
+                          "additionalProperties": false
                         }
-                      },
-                      "additionalProperties": false
+                      ]
                     },
                     "possibleMatch": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "maxLength": 20
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Z][A-Z0-9]{0,9}-[0-9]{1,9}$"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -637,7 +368,6 @@
                 }
               },
               "required": [
-                "id",
                 "shortId",
                 "title",
                 "culprit",
@@ -648,10 +378,7 @@
                 "lastSeen",
                 "link",
                 "frames",
-                "codeLocation",
                 "owner",
-                "possibleCauses",
-                "noCommits",
                 "linear",
                 "draft"
               ],
@@ -677,16 +404,16 @@
               },
               "notChecked": {
                 "type": "array",
-                "maxItems": 50,
+                "maxItems": 60,
                 "items": {
                   "type": "object",
                   "properties": {
-                    "id": {
+                    "shortId": {
                       "type": [
                         "string",
                         "null"
                       ],
-                      "maxLength": 20
+                      "maxLength": 64
                     },
                     "what": {
                       "type": "string",
@@ -694,7 +421,7 @@
                     }
                   },
                   "required": [
-                    "id",
+                    "shortId",
                     "what"
                   ],
                   "additionalProperties": false
