@@ -411,7 +411,7 @@
       ]
     },
     "ci": {
-      "description": "What the scenario read about CI on the commit of the issue's release, in the GitHub part's repository: off and noRepo exactly when the GitHub part's state is the same; noCommit (no commit is known for the issue's release); the commit is 7 to 40 lower-case hex, as the release gives it; unread (a read failed, was refused or was late); notFound (no run for the commit among the 100 most recent runs listed); running (a run for it not finished, none found failed); passed (every run for it finished, none with a failed job); or failed (the first 3 failed jobs' names, made plain and cut, and how many more; none when a run failed before any job ran). The repository equals the GitHub part's when that names one, and more is 0 unless 3 jobs are named: those checks are the reader's.",
+      "description": "What the scenario read about CI on the commit of the issue's release, in the GitHub part's repository: off and noRepo exactly when the GitHub part's state is the same; noCommit (no commit is known for the issue's release); the commit is 7 to 40 lower-case hex, as the release gives it; unread (a read failed, was refused or was late; its commit null when the release itself couldn't be read); notFound (no run for the commit among the 100 most recent runs listed); running (a run for it not finished, none found failed); passed (every run for it finished, none with a failed job); or failed (the first 3 failed jobs' names, made plain and cut, and how many more; none when a run failed before any job ran). The repository equals the GitHub part's when that names one, and more is 0 unless 3 jobs are named: those checks are the reader's.",
       "oneOf": [
         {
           "type": "object",
@@ -435,8 +435,36 @@
           "properties": {
             "state": {
               "type": "string",
+              "const": "unread"
+            },
+            "repo": {
+              "$ref": "#/$defs/githubRepo"
+            },
+            "commit": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{7,40}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "repo",
+            "commit"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
               "enum": [
-                "unread",
                 "notFound",
                 "running",
                 "passed"
