@@ -66,9 +66,20 @@ test('noHistory says how many files it read: the file, the 2 files, the 3 files,
   for (const [frames, line] of cases) assert.ok(body(one({state: 'noHistory', ...fromSetting()}, {frames})).includes(line), line);
 });
 
-test('the per-entry lines: no repository set, the history unread, no file to check (no frame, or none left once made plain)', () => {
+test('unread says which files it asked: the file, not every file, not every one of the first 3 (a file in two frames once)', () => {
+  const lineOf = (why) => `No commit could be checked (${why} could be looked up on GitHub).`;
+  const cases = [[[frame('src/a.js'), frame('src/a.js')], "No commit could be checked (the file in the stack trace shown couldn't be looked up on GitHub)."],
+    [[frame('src/a.js'), frame('src/b.js'), frame('src/a.js')], lineOf('not every file in the stack trace shown')],
+    [[frame('src/a.js'), frame('src/b.js'), frame('src/c.js')], lineOf('not every file in the stack trace shown')],
+    [[frame('src/a.js'), frame('src/b.js'), frame('src/c.js'), frame('src/d.js')], lineOf('not every one of the first 3 files in the stack trace shown')]];
+  for (const [frames, line] of cases) {
+    const lines = body(one({state: 'unread', ...fromSetting()}, {frames}));
+    assert.deepStrictEqual(lines.filter((l) => l.startsWith('No commit could be checked')), [line], line);
+  }
+});
+
+test('the per-entry lines: no repository set, not every file looked up on GitHub, no file to check (no frame, or none left once made plain)', () => {
   assert.ok(body(one({state: 'noRepo', why: 'unset'})).includes('No commit could be checked (no GitHub repository is set for this Sentry project).'));
-  assert.ok(body(one({state: 'unread', ...fromSetting()})).includes("No commit could be checked (GitHub's history couldn't be read)."));
   const noFile = "No commit could be checked (the stack trace shown gives no file to check).";
   assert.ok(body(one({state: 'noFiles'}, {frames: []})).includes(noFile));
   assert.ok(body(one({state: 'noFiles'}, {frames: [frame(' ' + String.fromCodePoint(0x200b) + ' ')]})).includes(noFile), 'every frame cleans to empty');
