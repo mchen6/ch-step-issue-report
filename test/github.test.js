@@ -270,3 +270,15 @@ test('a name is changed by anything the cleaning does to it: a backtick, a contr
   for (const v of [undefined, null, 'true', 1]) assert.strictEqual(draftOf(withNamed(v), {org: 'acme-example', window: out.window}), null, String(v));
   assert.ok(draftOf(withNamed(false), {org: 'acme-example', window: out.window}).body.includes(unnamedLine('aaaaaaa', '2026-11-18', '2 days before this issue was first seen')));
 });
+
+test('named is decided on the frame\'s own text: a caller sending the cleaned name back is refused, not named', () => {
+  const out = one({state: 'ok', ...fromSetting(), files: [commit('src/init.py', '2026-11-18T00:00:00Z')]}, {frames: [frame('src/__init__.py')]});
+  assert.ok(refused(out), 'a file that is not the frame\'s raw text, even one that cleans the same');
+  const dup = one({state: 'ok', ...fromSetting(), files: [commit('src/a.js', '2026-11-18T00:00:00Z')]}, {frames: [frame('app:///src/a.js'), frame('src/a.js')]});
+  assert.ok(refused(dup), 'the raw text commitFiles gives is the first frame\'s');
+});
+
+test('a control character or whitespace the cleaning folds or trims makes the name unnamed', () => {
+  const named = (file) => one({state: 'ok', ...fromSetting(), files: [commit(file, '2026-11-18T00:00:00Z')]}, {frames: [frame(file)]}).issues[0].github.files[0].named;
+  for (const f of ['src/a\t b.js', `src/a ${String.fromCodePoint(0)}b.js`, '\tsrc/a.js', 'src/a.js\n', 'src/a  b.js', ' src/a.js']) assert.strictEqual(named(f), false, JSON.stringify(f));
+});
