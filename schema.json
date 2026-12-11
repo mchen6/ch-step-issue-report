@@ -76,7 +76,7 @@
                   "description": "what the scenario read on GitHub for it: {state: off}, {state: noRepo, why}, {state: noFiles}, {state: unread or noHistory, repo, source, givenNotUsed} or {state: ok, repo, source, givenNotUsed, files: [{file (the frame's own file), sha, date, by}]}; one it can't read is not checked, never taken as no commits"
                 },
                 "ci": {
-                  "description": "what the scenario read about CI on the commit of the issue's release: {state: off, noRepo or noCommit}, {state: unread, notFound, running or passed, repo, commit (null only when unread)} or {state: failed, repo, commit, jobs (the first 3 failed jobs' names, as GitHub gives them), more}; one it can't read is not checked, never taken as nothing failed"
+                  "description": "what the scenario read about CI on the commit of the issue's release: {state: off, noRepo or noCommit}, {state: unread, notFound, running, unclear or passed, repo, commit (null only when unread)} or {state: failed, repo, commit, jobs (the first 3 failed jobs' names, as GitHub gives them), more}; one it can't read is not checked, never taken as nothing failed"
                 }
               }
             }
@@ -586,7 +586,7 @@
                   ]
                 },
                 "ci": {
-                  "description": "What the scenario read about CI on the commit of the issue's release, in the GitHub part's repository: off and noRepo exactly when the GitHub part's state is the same; noCommit (no commit is known for the issue's release); the commit is 7 to 40 lower-case hex, as the release gives it; unread (a read failed, was refused or was late; its commit null when the release itself couldn't be read); notFound (no run for the commit among the 100 most recent runs listed); running (a run for it not finished, none found failed); passed (every run for it finished, none with a failed job); or failed (the first 3 failed jobs' names, made plain and cut, and how many more; none when a run failed before any job ran). The repository equals the GitHub part's when that names one, and more is 0 unless 3 jobs are named: those checks are the reader's.",
+                  "description": "What the scenario read about CI on the commit of the issue's release, in the GitHub part's repository: off and noRepo exactly when the GitHub part's state is the same; noCommit (no commit is known for the issue's release); the commit is 7 to 40 lower-case hex, as the release gives it; unread (a read failed, was refused or was late; its commit null when the release itself couldn't be read); notFound (no run for the commit among the 100 most recent runs listed); running (a run for it not finished, none failed or unclear); unclear (none failed, and a run was cancelled, is waiting for approval, is stale or ended in a result not known); passed (every run for it finished, none with a failed job); or failed (the first 3 failed jobs' names, made plain and cut, and how many more; none when a run failed before any job ran). The repository equals the GitHub part's when that names one, and more is 0 unless 3 jobs are named: those checks are the reader's.",
                   "oneOf": [
                     {
                       "type": "object",
@@ -644,6 +644,7 @@
                           "enum": [
                             "notFound",
                             "running",
+                            "unclear",
                             "passed"
                           ]
                         },

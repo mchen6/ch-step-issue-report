@@ -53,8 +53,15 @@ test('passed, notFound and unread: their lines; notFound says the commit is not 
   assert.deepStrictEqual(ciLines(one(read('unread', {commit: null}))), ["CI on this release's commit couldn't be checked."]);
 });
 
+test('unclear (a run cancelled, waiting or of a result not known, none failed): its own line, never passed nor couldn\'t be checked', () => {
+  assert.deepStrictEqual(ciLines(one(read('unclear'))), ["CI on this release's commit (`aaaaaaa`) gave no clear result: a run was cancelled or did not finish."]);
+  assert.deepStrictEqual(ciLines(one(read('unclear', {commit: 'abc1234def'}))),
+    ["CI on this release's commit (`abc1234`) gave no clear result: a run was cancelled or did not finish."]);
+  assert.ok(refused(one(read('unclear', {jobs: []}))), 'jobs outside failed');
+});
+
 test('a commit is null only when unread (the release itself couldn\'t be read); any other state with none is refused', () => {
-  for (const state of ['notFound', 'running', 'passed']) assert.ok(refused(one(read(state, {commit: null}))), state);
+  for (const state of ['notFound', 'running', 'unclear', 'passed']) assert.ok(refused(one(read(state, {commit: null}))), state);
   assert.ok(refused(one(failed(['build'], 0, {commit: null}))), 'failed');
   assert.ok(refused(one(read('unread', {commit: undefined}))), 'undefined is not null');
 });
@@ -150,7 +157,7 @@ test('every CI state\'s entry matches entry.schema.json, and every input and ans
   const step = require('../schema.json').issueReportService.assemble;
   const ajv = new Ajv2020({strict: false});
   const states = [[{state: 'off'}, {state: 'off'}], [{state: 'noRepo'}, {state: 'noRepo', why: 'unset'}], [{state: 'noCommit'}], [read('unread')], [read('unread', {commit: null})],
-    [read('notFound')], [read('running')], [read('passed')], [read('passed', {commit: 'abc1234'})], [failed([])], [failed(['build'])], [failed(['a', 'b', 'c'], 9)]];
+    [read('notFound')], [read('running')], [read('unclear')], [read('passed')], [read('passed', {commit: 'abc1234'})], [failed([])], [failed(['build'])], [failed(['a', 'b', 'c'], 9)]];
   let entry;
   for (const [ci, github] of states) {
     const input = {org: 'acme-example', window: WINDOW, issues: [issue(ci, github)], coverage: {issuesListed: 1, calls: 1, deadlineHit: false, notChecked: []}};
