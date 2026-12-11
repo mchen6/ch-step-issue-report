@@ -27,7 +27,8 @@ no state, and it writes nothing anywhere.
 - **The likely commits, as the caller read them.** Each issue comes with what the caller read on GitHub (`github`:
   `off`, `noRepo`, `noFiles`, `unread`, `noHistory` or `ok`). A new issue's draft names, for each of the first 3 files
   in the stack trace it shows, the newest commit in the year before the issue was first seen, with its author only when the
-  repository came from the user's setting. A history that couldn't be read, in whole or in part, gives "No commit could
+  repository came from the user's setting. A file is named only as the frame gives it: a file whose name the cleaning
+  changed (such as `__init__.py`) is "a file in the stack trace shown". A history that couldn't be read, in whole or in part, gives "No commit could
   be checked", never a partial list. No GitHub token, or a repository setting that couldn't be read, is said once, in
   the summary. Each value is checked against the entry: a GitHub part it can't read puts the issue in
   `coverage.notChecked`, never "no commits". The caller asks for the files `commitFiles(frames)` gives, each by
