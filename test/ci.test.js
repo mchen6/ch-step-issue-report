@@ -4,7 +4,7 @@
 // "nothing failed".
 const test = require('node:test');
 const assert = require('node:assert');
-const {assemble, draftOf, CI_RUNS_LISTED} = require('../lib/issue-report');
+const {assemble, draftOf, CI_RUNS_LISTED, CI_JOBS_SHOWN, CI_JOB_MAX} = require('../lib/issue-report');
 
 const WINDOW = {from: '2026-11-23T00:00:00Z', to: '2026-11-30T00:00:00Z'};
 const SHA = (c) => c.repeat(40);
@@ -159,4 +159,10 @@ test('every CI state\'s entry matches entry.schema.json, and every input and ans
   for (const ci of bad) assert.ok(!validate({...entry, ci}), JSON.stringify(ci));
   const {ci, ...noCi} = entry;
   assert.ok(!validate(noCi), 'the CI part is required');
+});
+
+test('the bounds the scenario reads from here: 100 runs listed, 3 jobs shown, a job name cut to 100', () => {
+  assert.strictEqual(CI_RUNS_LISTED, 100);
+  assert.strictEqual(CI_JOBS_SHOWN, 3);
+  assert.strictEqual(CI_JOB_MAX, 100);
 });
