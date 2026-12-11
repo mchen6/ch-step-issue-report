@@ -137,15 +137,15 @@ test("one issue it can't read goes to coverage.notChecked with a fixed reason; t
   assert.deepStrictEqual(second.output.coverage.notChecked, unreadMatch.map(([, n]) => n));
   // (none assembled: the issues seen are still said, never "No Sentry issue")
   const none = await run({issues: unreadMatch.map(([i]) => i)});
-  assert.strictEqual(none.output.summary, '5 Sentry issues in the window, most frequent first: 5 not checked (see coverage).');
+  assert.strictEqual(none.output.summary, '5 Sentry issues in the window, most frequent first: 5 not checked (each listed with its reason).');
   // (an earlier step's entry it can't read is kept as one it can't read, never dropped)
   const earlierBad = await run({issues: [], coverage: {issuesListed: 2, calls: 3, deadlineHit: false, notChecked: ['x', {shortId: 'APP-60', what: ' \u200b '}]}});
   assert.deepStrictEqual(earlierBad.output.coverage.notChecked, [{shortId: null, what: "an answer this module can't read"}, {shortId: 'APP-60', what: "an answer this module can't read"}]);
-  assert.strictEqual(earlierBad.output.summary, '2 Sentry issues in the window, most frequent first: 2 not checked (see coverage).');
+  assert.strictEqual(earlierBad.output.summary, '2 Sentry issues in the window, most frequent first: 2 not checked (each listed with its reason).');
   const {output} = await run({issues: [issue(), ...bad.map(([i]) => i)].slice(0, 10), coverage: {issuesListed: 12, calls: 9, deadlineHit: true, notChecked: [earlier]}});
   assert.deepStrictEqual(output.issues.map((e) => e.shortId), ['APP-1F']);
   assert.deepStrictEqual(output.coverage, {issuesListed: 12, calls: 9, deadlineHit: true, notChecked: [earlier, ...bad.map(([, n]) => n)]});
-  assert.strictEqual(output.summary, "11 Sentry issues in the window, most frequent first: 1 with none (an issue drafted); 10 not checked (see coverage). No commit was checked in this run (no GitHub token).", 'every issue seen is counted');
+  assert.strictEqual(output.summary, "11 Sentry issues in the window, most frequent first: 1 with none (an issue drafted); 10 not checked (each listed with its reason). No commit was checked in this run (no GitHub token).", 'every issue seen is counted');
 });
 
 test("with both of Linear's keys sent, a match it can't read, unreadable counts or times, or frames it can't read are each not checked", async () => {
