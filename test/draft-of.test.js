@@ -125,7 +125,7 @@ test('every entry assemble makes from hostile text passes: its draft through dra
   // (plain.test.js's text of each kind: a value, code points, or a template filled in)
   const values = JSON.parse(block.slice(0, block.indexOf('\n  ];') + 4)).map((e) => (e.value != null ? e.value
     : e.codepoints != null ? String.fromCodePoint(...e.codepoints)
-      : e.template.replace('{org}', 'acme').replace('{otherShortId}', 'APP-2B').replace('{ZWSP}', String.fromCodePoint(0x200b))));
+      : e.template.replace('<org>', 'acme-example').replace('{otherShortId}', 'APP-2B').replace('{ZWSP}', String.fromCodePoint(0x200b))));
   assert.ok(values.length > 20, 'the hostile set is read');
   let checked = 0;
   for (const v of values) {
