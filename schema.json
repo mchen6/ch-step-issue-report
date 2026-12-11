@@ -129,7 +129,7 @@
         "type": "object",
         "properties": {
           "summary": {
-            "title": "one sentence, and a second when no commit was checked in the whole run",
+            "title": "one sentence; then, when no commit was checked in the whole run, why",
             "type": "string",
             "maxLength": 600
           },
