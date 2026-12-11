@@ -3,7 +3,6 @@
 // in a new issue's body; the run-wide states said once, in the summary.
 const test = require('node:test');
 const assert = require('node:assert');
-require('./support');
 const {assemble, draftOf} = require('../lib/issue-report');
 
 const WINDOW = {from: '2026-11-23T00:00:00Z', to: '2026-11-30T00:00:00Z'};

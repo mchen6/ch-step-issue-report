@@ -28,7 +28,7 @@
     "role": "part"
   },
   "devDependencies": {
-    "countinghouse": "git+https://github.com/mchen6/countinghouse.git#9e1cdb591f470ea502f060ed70ce244bdab633fe"
+    "countinghouse": "git+https://github.com/mchen6/countinghouse.git#2c715bd457d8531409310dc6059c520dcf8a1656"
   },
   "allowScripts": {
     "dtrace-provider": false,
