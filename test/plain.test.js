@@ -51,7 +51,7 @@ test('plain() is pure and stable: a second pass changes nothing on what a first 
 
 test('any scheme with // anywhere, www., mailto: and the script schemes are removed, glued to a word or not; an unclosed tag is left inert, its text kept', () => {
   for (const [raw, out] of [
-    ['_https://acme.sentry.io/issues/APP-2B', '[link removed]'], ['xhttps://acme.sentry.io/issues/APP-2B', '[link removed]'],
+    ['_https://acme-example.sentry.io/issues/APP-2B', '[link removed]'], ['xhttps://acme-example.sentry.io/issues/APP-2B', '[link removed]'],
     ['see slack://channel?id=1 now', 'see [link removed] now'], ['git+ssh://h/r', '[link removed]'], ['www.evil.example', '[link removed]'],
     ['xwww.evil.example/a', 'x[link removed]'], ['mailto:a@b.invalid', '[link removed]'], ['vbscript:x', '[link removed]'],
     ['a <img src=x onerror=alert(1)', 'a < img src=x onerror=alert(1)'], ['index i<len failed here', 'index i< len failed here'], ['Error: bad input', 'Error: bad input'], ['x < y', 'x < y'], ['std::vector', 'std::vector']]) {
@@ -121,7 +121,7 @@ const HOSTILE = [
   },
   {
   "kind": "another sentry issue's link",
-  "template": "dup of https://{org}.sentry.io/issues/{otherShortId} really"
+  "template": "dup of https://<org>.sentry.io/issues/{otherShortId} really"
   },
   {
   "kind": "html",
@@ -192,11 +192,11 @@ const HOSTILE = [
   },
   {
   "kind": "link glued to a word character (underscore)",
-  "template": "boom _https://{org}.sentry.io/issues/{otherShortId}"
+  "template": "boom _https://<org>.sentry.io/issues/{otherShortId}"
   },
   {
   "kind": "link glued to a word character (letter)",
-  "template": "boom xhttps://{org}.sentry.io/issues/{otherShortId}"
+  "template": "boom xhttps://<org>.sentry.io/issues/{otherShortId}"
   },
   {
   "kind": "double at sign",
@@ -216,7 +216,7 @@ const HOSTILE = [
   },
   {
   "kind": "other issue's link reassembled through a tag",
-  "template": "[x]<b>(https://{org}.sentry.io/issues/{otherShortId})"
+  "template": "[x]<b>(https://<org>.sentry.io/issues/{otherShortId})"
   },
   {
   "kind": "www domain",
@@ -260,17 +260,17 @@ const HOSTILE = [
   },
   {
   "kind": "other issue's link with invisible characters inside",
-  "template": "dup of https://{org}.sentry{ZWSP}.io/issues/{otherShortId}"
+  "template": "dup of https://<org>.sentry{ZWSP}.io/issues/{otherShortId}"
   },
   {
   "kind": "other issue's link with HTML character references",
-  "template": "dup of &#104;ttps&#58;&#47;&#47;{org}&#46;sentry&#46;io&#47;issues&#47;{otherShortId}"
+  "template": "dup of &#104;ttps&#58;&#47;&#47;<org>&#46;sentry&#46;io&#47;issues&#47;{otherShortId}"
   }
   ];
-const ORG = 'acme';
+const ORG = 'acme-example';
 const OTHER = 'APP-2B';
 const textOf = (e) => (e.value != null ? e.value : e.codepoints != null ? String.fromCodePoint(...e.codepoints)
-  : e.template.replace('{org}', ORG).replace('{otherShortId}', OTHER).replace('{ZWSP}', String.fromCodePoint(0x200b)));
+  : e.template.replace('<org>', ORG).replace('{otherShortId}', OTHER).replace('{ZWSP}', String.fromCodePoint(0x200b)));
 
 test('every hostile kind: no link, image, mention, tag, code mark, invisible character, loose mark or line break survives; stable', () => {
   assert.strictEqual(HOSTILE.length, 36);

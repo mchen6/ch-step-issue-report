@@ -13,7 +13,7 @@ const draftOf = (entry, window, more = {}) => draftOfRun(entry, {org: 'acme-exam
 const WINDOW = {from: '2026-11-23T00:00:00Z', to: '2026-11-30T00:00:00Z'};
 const issue = (extra = {}) => ({shortId: 'APP-1F', title: 'TypeError: x is undefined', culprit: 'src/app.js in run', level: 'error',
   count: 12, users: 3, firstSeen: '2026-11-20T10:00:00Z', lastSeen: '2026-11-29T09:00:00Z',
-  frames: [{file: 'src/app.js', function: 'run', line: 42}], assignedTo: 'team-web', linear: {match: null, possibleMatch: null}, ...extra});
+  frames: [{file: 'src/app.js', function: 'run', line: 42}], assignedTo: 'team-web', linear: {match: null, possibleMatch: null}, github: {state: 'off'}, ...extra});
 const assembled = (issues, extra = {}) => assemble({org: 'acme-example', window: WINDOW, issues,
   coverage: {issuesListed: issues.length, calls: 1, deadlineHit: false, notChecked: []}, ...extra}).output;
 const OPEN = {match: {id: 'ENG-41', title: 'Checkout times out', state: 'In Progress', open: true, linkedBySentry: false}, possibleMatch: null};
@@ -125,7 +125,7 @@ test('every entry assemble makes from hostile text passes: its draft through dra
   // (plain.test.js's text of each kind: a value, code points, or a template filled in)
   const values = JSON.parse(block.slice(0, block.indexOf('\n  ];') + 4)).map((e) => (e.value != null ? e.value
     : e.codepoints != null ? String.fromCodePoint(...e.codepoints)
-      : e.template.replace('{org}', 'acme').replace('{otherShortId}', 'APP-2B').replace('{ZWSP}', String.fromCodePoint(0x200b))));
+      : e.template.replace('<org>', 'acme-example').replace('{otherShortId}', 'APP-2B').replace('{ZWSP}', String.fromCodePoint(0x200b))));
   assert.ok(values.length > 20, 'the hostile set is read');
   let checked = 0;
   for (const v of values) {

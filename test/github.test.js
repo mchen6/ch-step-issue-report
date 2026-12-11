@@ -1,0 +1,226 @@
+'use strict';
+// Each entry's GitHub part: what the scenario read about the likely commits behind a Sentry issue, checked here and said
+// in a new issue's body; the run-wide states said once, in the summary.
+const test = require('node:test');
+const assert = require('node:assert');
+require('./support');
+const {assemble, draftOf} = require('../lib/issue-report');
+
+const WINDOW = {from: '2026-11-23T00:00:00Z', to: '2026-11-30T00:00:00Z'};
+const FIRST = '2026-11-20T10:00:00Z';
+const SHA = (c) => c.repeat(40);
+const frame = (file) => ({file, function: null, line: null});
+const issue = (github, extra = {}) => ({shortId: 'APP-1F', title: 'TypeError: x is undefined', culprit: null, level: 'error', count: 12, users: 3,
+  firstSeen: FIRST, lastSeen: '2026-11-29T09:00:00Z', frames: [frame('src/a.js'), frame('src/b.js'), frame('src/a.js'), frame('src/c.js'), frame('src/d.js')],
+  assignedTo: null, linear: {match: null, possibleMatch: null}, github, ...extra});
+const run = (issues) => assemble({org: 'acme-example', window: WINDOW, issues,
+  coverage: {issuesListed: issues.length, calls: 1, deadlineHit: false, notChecked: []}}).output;
+const one = (github, extra) => run([issue(github, extra)]);
+const body = (out) => out.issues[0].draft.body.split('\n');
+const fromSetting = (more = {}) => ({repo: 'acme-example/api', source: 'setting', givenNotUsed: false, ...more});
+const commit = (file, date, by = null, sha = SHA('a')) => ({file, sha, date, by});
+const UNREADABLE = "an answer this module can't read";
+const refused = (out) => out.issues.length === 0 && out.coverage.notChecked.length === 1 && out.coverage.notChecked[0].what === UNREADABLE;
+
+test('ok: one line a file, with its login only from the setting; the days are whole UTC calendar days (0, 1, N)', () => {
+  const out = one({state: 'ok', ...fromSetting(), files: [
+    commit('src/a.js', '2026-11-20T00:30:00Z', 'jdoe'),
+    commit('src/b.js', '2026-11-19T23:00:00Z', 'dependabot[bot]', SHA('b')),
+    commit('src/c.js', '2026-11-10T08:00:00.5Z', null, SHA('c'))]});
+  const lines = body(out);
+  assert.ok(lines.includes(`A possible cause: commit aaaaaaa by jdoe changed \`src/a.js\` on 2026-11-20, the same day this issue was first seen.`), lines.join('\n'));
+  assert.ok(lines.includes(`A possible cause: commit bbbbbbb by dependabot[bot] changed \`src/b.js\` on 2026-11-19, 1 day before this issue was first seen.`), 'a commit 11 hours before, on the day before, is 1 day');
+  assert.ok(lines.includes(`A possible cause: commit ccccccc changed \`src/c.js\` on 2026-11-10, 10 days before this issue was first seen.`), 'no login: the form without "by"');
+  assert.ok(lines.includes('Repository: `acme-example/api`, from your settings.'));
+  const at = (s) => lines.findIndex((l) => l.startsWith(s));
+  assert.ok(at('A possible cause: commit aaaaaaa') < at('A possible cause: commit bbbbbbb') && at('A possible cause: commit ccccccc') < at('Repository:'), 'in file order, then the repository once');
+  assert.ok(at('Repository:') < at('Sentry issue:'), 'before the Sentry link');
+  assert.deepStrictEqual(out.issues[0].github.files.map((f) => f.date), ['2026-11-20T00:30:00.000Z', '2026-11-19T23:00:00.000Z', '2026-11-10T08:00:00.500Z'], 'times re-made with milliseconds');
+});
+
+test('ok from the agent\'s input: no login, "as given for this run"; a login with source given is refused, here and by draftOf', () => {
+  const given = {repo: 'Acme-Example/API', source: 'given', givenNotUsed: false};
+  const out = one({state: 'ok', ...given, files: [commit('src/a.js', '2026-11-15T00:00:00Z')]});
+  assert.ok(body(out).includes('A possible cause: commit aaaaaaa changed `src/a.js` on 2026-11-15, 5 days before this issue was first seen.'));
+  assert.ok(body(out).includes('Repository: `Acme-Example/API`, as given for this run.'), 'the repository as its source gives it');
+  assert.ok(refused(one({state: 'ok', ...given, files: [commit('src/a.js', '2026-11-15T00:00:00Z', 'jdoe')]})), 'a login with source given');
+  const {draft, ...entry} = out.issues[0];
+  assert.deepStrictEqual(draftOf(entry, {org: 'acme-example', window: out.window}), draft);
+  const withLogin = {...entry, github: {...entry.github, files: [{...entry.github.files[0], by: 'jdoe'}]}};
+  assert.strictEqual(draftOf(withLogin, {org: 'acme-example', window: out.window}), null, 'draftOf refuses a login with source given');
+});
+
+test('givenNotUsed: its line, only with source setting', () => {
+  const out = one({state: 'noHistory', ...fromSetting({givenNotUsed: true})});
+  assert.ok(body(out).includes('A different repository was given for this run; the one in your settings was used.'));
+  assert.ok(!one({state: 'noHistory', ...fromSetting()}).issues[0].draft.body.includes('A different repository'));
+  assert.ok(refused(one({state: 'noHistory', repo: 'acme-example/api', source: 'given', givenNotUsed: true})));
+});
+
+test('noHistory says how many files it read: the file, the 2 files, the 3 files, the first 3 files (a file in two frames once)', () => {
+  const tail = 'in the stack trace shown changed in `acme-example/api` in the year before the issue was first seen.';
+  const cases = [[[frame('src/a.js'), frame('src/a.js')], "The file in the stack trace shown didn't change in `acme-example/api` in the year before the issue was first seen."],
+    [[frame('src/a.js'), frame('src/b.js'), frame('src/a.js')], `None of the 2 files ${tail}`],
+    [[frame('src/a.js'), frame('src/b.js'), frame('src/c.js')], `None of the 3 files ${tail}`],
+    [[frame('src/a.js'), frame('src/b.js'), frame('src/c.js'), frame('src/d.js')], `None of the first 3 files ${tail}`]];
+  for (const [frames, line] of cases) assert.ok(body(one({state: 'noHistory', ...fromSetting()}, {frames})).includes(line), line);
+});
+
+test('the per-entry lines: no repository set, the history unread, no file to check (no frame, or none left once made plain)', () => {
+  assert.ok(body(one({state: 'noRepo', why: 'unset'})).includes('No commit could be checked (no GitHub repository is set for this Sentry project).'));
+  assert.ok(body(one({state: 'unread', ...fromSetting()})).includes("No commit could be checked (GitHub's history couldn't be read)."));
+  const noFile = "No commit could be checked (the stack trace shown gives no file to check).";
+  assert.ok(body(one({state: 'noFiles'}, {frames: []})).includes(noFile));
+  assert.ok(body(one({state: 'noFiles'}, {frames: [frame(' ' + String.fromCodePoint(0x200b) + ' ')]})).includes(noFile), 'every frame cleans to empty');
+  assert.ok(!body(one({state: 'unread', ...fromSetting()})).some((l) => l.startsWith('Repository:')), 'no repository line without commits');
+});
+
+test('off and an unreadable setting: nothing on the entry, one line in the summary however many entries', () => {
+  const off = run([issue({state: 'off'}), issue({state: 'off'}, {shortId: 'APP-2A'})]);
+  assert.strictEqual(off.summary, '2 Sentry issues in the window, most frequent first: 2 with none (an issue drafted). No commit was checked in this run (no GitHub token).');
+  const bad = run([issue({state: 'noRepo', why: 'unreadable'}), issue({state: 'noRepo', why: 'unreadable'}, {shortId: 'APP-2A'})]);
+  assert.strictEqual(bad.summary, '2 Sentry issues in the window, most frequent first: 2 with none (an issue drafted). No commit was checked in this run: the githubRepos setting '
+    + 'couldn\'t be read. Each entry is <Sentry project>=<owner>/<repository>, with :<folder> after it if needed, and entries are separated by ";".');
+  for (const out of [off, bad]) {
+    for (const e of out.issues) assert.ok(!/commit|GitHub|repository/i.test(e.draft.body), e.draft.body);
+  }
+  assert.ok(!run([issue({state: 'noRepo', why: 'unset'})]).summary.includes('No commit was checked'));
+});
+
+test('a comment on an open match carries no GitHub line', () => {
+  const out = one({state: 'ok', ...fromSetting(), files: [commit('src/a.js', '2026-11-15T00:00:00Z', 'jdoe')]},
+    {linear: {match: {id: 'ENG-41', title: 'x', state: 'Todo', open: true, linkedBySentry: false}, possibleMatch: null}});
+  assert.strictEqual(out.issues[0].draft.kind, 'comment');
+  assert.ok(!/commit|Repository/.test(out.issues[0].draft.body));
+});
+
+test('a file is one of the first 3 distinct frame files, in frame order, each once; the frame\'s own text, made plain the same way', () => {
+  const ok = (files, frames) => one({state: 'ok', ...fromSetting(), files}, frames ? {frames} : {});
+  const d = '2026-11-15T00:00:00Z';
+  assert.strictEqual(ok([commit('src/c.js', d)]).issues.length, 1, 'the third distinct file (frames a, b, a, c)');
+  assert.deepStrictEqual(ok([commit('webpack:///./src/App.js', d)], [frame('webpack:///./src/App.js')]).issues[0].github.files[0].file, './src/App.js');
+  for (const [k, files] of [[[commit('src/d.js', d)]], [[commit('src/b.js', d), commit('src/a.js', d)]], [[commit('src/a.js', d), commit('src/a.js', d)]],
+    [[commit('src/x.js', d)]], [[]], [[commit('src/a.js', d), commit('src/b.js', d), commit('src/c.js', d), commit('src/a.js', d)]]].entries()) {
+    assert.ok(refused(ok(files[0])), `case ${k}`);
+  }
+});
+
+test('each GitHub value is checked: anything it can\'t read sends the Sentry issue to notChecked, never "no commits"', () => {
+  const d = '2026-11-15T00:00:00Z';
+  const okWith = (f, more = {}) => ({state: 'ok', ...fromSetting(more), files: [{...commit('src/a.js', d, 'jdoe'), ...f}]});
+  const bad = [undefined, null, 'off', {}, {state: 'maybe'}, {state: 'off', why: 'unset'}, {state: 'noRepo'}, {state: 'noRepo', why: 'other'},
+    {state: 'unread', repo: 'acme-example/api', source: 'setting'}, {state: 'unread', ...fromSetting({source: 'both'})},
+    {state: 'unread', ...fromSetting({givenNotUsed: 'no'})}, {state: 'unread', ...fromSetting({repo: 'acme-example'})},
+    {state: 'unread', ...fromSetting({repo: 'acme-example/..'})}, {state: 'unread', ...fromSetting({repo: '-acme/api'})},
+    {state: 'unread', ...fromSetting({repo: 'acme/api extra'})}, {state: 'noHistory', ...fromSetting(), files: []},
+    {state: 'ok', ...fromSetting()}, okWith({sha: 'A'.repeat(40)}), okWith({sha: 'a'.repeat(39)}), okWith({date: '2026-11-20T10:00:01Z'}),
+    okWith({date: '2025-11-20T09:59:59Z'}), okWith({date: '2026-02-30T00:00:00Z'}), okWith({date: 7}), okWith({by: '@jdoe'}),
+    okWith({by: 'j doe'}), okWith({by: 'jdoe@acme.invalid'}), okWith({by: 'x'.repeat(40)}), okWith({by: ''}), okWith({extra: 1}),
+    {...okWith({}), extra: 1}];
+  for (const [k, github] of bad.entries()) assert.ok(refused(one(github)), `case ${k}: ${JSON.stringify(github)}`);
+  const missing = issue(null);
+  delete missing.github;
+  assert.ok(refused(run([missing])), 'no github block');
+  assert.ok(refused(one({state: 'noFiles'})), 'noFiles with frame files');
+  for (const s of [{state: 'unread', ...fromSetting()}, {state: 'noHistory', ...fromSetting()}]) assert.ok(refused(one(s, {frames: []})), `${s.state} with no file`);
+  assert.strictEqual(one(okWith({date: '2025-11-20T10:00:00Z'})).issues.length, 1, 'one calendar year before, to the second');
+  assert.strictEqual(one(okWith({date: FIRST})).issues.length, 1, 'at first seen');
+});
+
+test('draftOf gives assemble\'s draft for every state, and refuses an entry a state could not have made', () => {
+  const d = '2026-11-15T00:00:00Z';
+  const states = [[{state: 'off'}], [{state: 'noRepo', why: 'unset'}], [{state: 'noRepo', why: 'unreadable'}], [{state: 'unread', ...fromSetting()}],
+    [{state: 'noHistory', ...fromSetting({givenNotUsed: true})}], [{state: 'noFiles'}, {frames: []}],
+    [{state: 'ok', ...fromSetting(), files: [commit('src/a.js', d, 'jdoe'), commit('src/c.js', d)]}]];
+  for (const [github, extra] of states) {
+    const out = one(github, extra);
+    const {draft, ...entry} = out.issues[0];
+    assert.deepStrictEqual(draftOf(entry, {org: 'acme-example', window: out.window}), draft, github.state);
+  }
+  const out = one({state: 'ok', ...fromSetting(), files: [commit('src/a.js', d, 'jdoe')]});
+  const {draft, ...entry} = out.issues[0];
+  const swap = (g) => draftOf({...entry, github: {...entry.github, ...g}}, {org: 'acme-example', window: out.window});
+  assert.strictEqual(swap({files: [{...entry.github.files[0], file: 'src/d.js'}]}), null, 'a file past the first 3');
+  assert.strictEqual(swap({files: [{...entry.github.files[0], date: '2026-11-15T00:00:00Z'}]}), null, 'a time not in assemble\'s shape');
+  assert.strictEqual(swap({source: 'given', givenNotUsed: true, files: [{...entry.github.files[0], by: null}]}), null, 'givenNotUsed with source given');
+  assert.strictEqual(draftOf({...entry, github: {state: 'noFiles'}}, {org: 'acme-example', window: out.window}), null, 'noFiles with frames');
+});
+
+test('every entry, in every state, matches entry.schema.json; the schema refuses a login with source given', () => {
+  const Ajv2020 = require('ajv/dist/2020');
+  const validate = new Ajv2020({strict: true, allErrors: true}).compile(require('../entry.schema.json'));
+  const d = '2026-11-15T00:00:00Z';
+  const states = [[{state: 'off'}], [{state: 'noRepo', why: 'unreadable'}], [{state: 'unread', ...fromSetting()}], [{state: 'noFiles'}, {frames: []}],
+    [{state: 'noHistory', repo: 'acme-example/api', source: 'given', givenNotUsed: false}],
+    [{state: 'ok', ...fromSetting(), files: [commit('src/a.js', d, 'jdoe_acme'), commit('src/b.js', d), commit('src/c.js', d, 'renovate[bot]')]}]];
+  let entry;
+  for (const [github, extra] of states) {
+    const {draft, ...e} = one(github, extra).issues[0];
+    assert.ok(validate(e) && draft != null, `${github.state}: ${JSON.stringify(validate.errors)}`);
+    entry = e;
+  }
+  const given = {...entry, github: {...entry.github, source: 'given'}};
+  assert.ok(!validate(given), 'a login with source given');
+  assert.ok(validate({...given, github: {...given.github, files: given.github.files.map((f) => ({...f, by: null}))}}), 'the same with no login');
+  assert.ok(!validate({...given, github: {...given.github, givenNotUsed: true, files: given.github.files.map((f) => ({...f, by: null}))}}), 'givenNotUsed with source given');
+});
+
+test('the year before first seen is one calendar year, from yearBefore: Feb 29 rolls to Mar 1; 366 days across a leap day', () => {
+  const {yearBefore} = require('../lib/issue-report');
+  assert.strictEqual(yearBefore('2028-02-29T10:00:00.000Z'), '2027-03-01T10:00:00.000Z');
+  assert.strictEqual(yearBefore('2028-03-01T00:00:00.000Z'), '2027-03-01T00:00:00.000Z');
+  const at = (firstSeen, date) => one({state: 'ok', ...fromSetting(), files: [commit('src/a.js', date)]}, {firstSeen}).issues.length;
+  assert.strictEqual(at('2028-02-29T10:00:00Z', '2027-03-01T10:00:00Z'), 1, 'Feb 29: from Mar 1 of the year before');
+  assert.strictEqual(at('2028-02-29T10:00:00Z', '2027-03-01T09:59:59Z'), 0);
+  assert.strictEqual(at('2028-03-01T00:00:00Z', '2027-03-01T00:00:00Z'), 1, 'Mar 1');
+  assert.strictEqual(at('2028-03-10T00:00:00Z', '2027-03-10T12:00:00Z'), 1, '366 days before, across Feb 29');
+});
+
+test('commitFiles: the raw file texts to ask, from the raw frames; what it gives, assemble and draftOf take', () => {
+  const {commitFiles} = require('../lib/issue-report');
+  const frames = [frame('src/a.js'), frame(' ' + String.fromCodePoint(0x200b) + ' '), frame('app:///main.js'), frame('main.js'), frame('src/b.js'), frame('src/c.js')];
+  assert.deepStrictEqual(commitFiles(frames), ['src/a.js', 'app:///main.js', 'src/b.js'], 'empty once made plain left out; a file made plain twice asked once, as first given');
+  assert.deepStrictEqual(commitFiles([frame('a.js'), frame('b.js'), frame('c.js'), frame('d.js'), frame('e.js'), frame('f.js')]).length, 3);
+  assert.deepStrictEqual(commitFiles([frame('a.js'), frame('a.js'), frame('a.js'), frame('a.js'), frame('a.js'), frame('b.js')]), ['a.js'], 'only the first 5 frames');
+  assert.deepStrictEqual(commitFiles([]), []);
+  for (const bad of [null, 'x', [{file: 7}], [{file: 'a.js', line: -1}]]) assert.strictEqual(commitFiles(bad), null);
+  const out = one({state: 'ok', ...fromSetting(), files: commitFiles(frames).map((f) => commit(f, '2026-11-15T00:00:00Z', 'jdoe'))}, {frames});
+  assert.strictEqual(out.issues.length, 1, 'assemble takes every file commitFiles gives');
+  const {draft, ...entry} = out.issues[0];
+  assert.deepStrictEqual(draftOf(entry, {org: 'acme-example', window: out.window}), draft, 'and draftOf (checkedEntry) takes the entry');
+  assert.deepStrictEqual(entry.github.files.map((f) => f.file), ['src/a.js', 'main.js', 'src/b.js']);
+});
+
+test('off and an unreadable setting are the whole run\'s: mixed with any other state, the run is refused', () => {
+  const OFF = 'github is off for some issues and not others';
+  const UNREADABLE_MIX = "github says the repository setting couldn't be read for some issues and not others";
+  const d = '2026-11-15T00:00:00Z';
+  const ok = {state: 'ok', ...fromSetting(), files: [commit('src/a.js', d)]};
+  for (const [a, b, problem] of [[{state: 'off'}, ok, OFF], [ok, {state: 'off'}, OFF], [{state: 'noRepo', why: 'unreadable'}, ok, UNREADABLE_MIX],
+    [{state: 'off'}, {state: 'noRepo', why: 'unreadable'}, OFF], [{state: 'off'}, {state: 'noRepo', why: 'unset'}, OFF],
+    [{state: 'noRepo', why: 'unreadable'}, {state: 'noFiles'}, UNREADABLE_MIX]]) {
+    const r = assemble({org: 'acme-example', window: WINDOW, issues: [issue(a), issue(b, {shortId: 'APP-2A', ...(b.state === 'noFiles' ? {frames: []} : {})})],
+      coverage: {issuesListed: 2, calls: 1, deadlineHit: false, notChecked: []}});
+    assert.strictEqual(r.problem, problem, `${a.state} with ${b.state}`);
+  }
+  for (const s of [{state: 'off'}, {state: 'noRepo', why: 'unreadable'}]) {
+    assert.strictEqual(run([issue(s), issue(s, {shortId: 'APP-2A', frames: []})]).issues.length, 2, `${s.state} on every issue, one with no file`);
+  }
+  assert.strictEqual(run([issue({state: 'noRepo', why: 'unset'}), issue(ok, {shortId: 'APP-2A'})]).issues.length, 2, 'per-issue states mix freely');
+});
+
+test('draftOf reads the GitHub state once: a getter that changes it is refused', () => {
+  const out = one({state: 'noFiles'}, {frames: []});
+  const {draft, ...entry} = out.issues[0];
+  let reads = 0;
+  const shifty = {get state() { reads += 1; return reads === 1 ? 'noFiles' : 'off'; }};
+  Object.defineProperty(shifty, 'state', {enumerable: true});
+  assert.strictEqual(draftOf({...entry, github: shifty}, {org: 'acme-example', window: out.window}), null);
+});
+
+test('sourcePath is exported: the path a frame gives with its source scheme taken off, the one a caller asks GitHub with', () => {
+  const {sourcePath, commitFiles} = require('../lib/issue-report');
+  assert.deepStrictEqual(['webpack:///./src/App.js', 'app:///main.js', 'file:///srv/a.js', 'src/a.js', '__init__.py'].map(sourcePath),
+    ['./src/App.js', 'main.js', '/srv/a.js', 'src/a.js', '__init__.py'], 'only the scheme comes off: the path is never made plain');
+  assert.deepStrictEqual(commitFiles([frame('app:///main.js')]).map(sourcePath), ['main.js']);
+});
