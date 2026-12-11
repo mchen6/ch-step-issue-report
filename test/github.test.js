@@ -217,3 +217,10 @@ test('draftOf reads the GitHub state once: a getter that changes it is refused',
   Object.defineProperty(shifty, 'state', {enumerable: true});
   assert.strictEqual(draftOf({...entry, github: shifty}, {org: 'acme-example', window: out.window}), null);
 });
+
+test('sourcePath is exported: the path a frame gives with its source scheme taken off, the one a caller asks GitHub with', () => {
+  const {sourcePath, commitFiles} = require('../lib/issue-report');
+  assert.deepStrictEqual(['webpack:///./src/App.js', 'app:///main.js', 'file:///srv/a.js', 'src/a.js', '__init__.py'].map(sourcePath),
+    ['./src/App.js', 'main.js', '/srv/a.js', 'src/a.js', '__init__.py'], 'only the scheme comes off: the path is never made plain');
+  assert.deepStrictEqual(commitFiles([frame('app:///main.js')]).map(sourcePath), ['main.js']);
+});

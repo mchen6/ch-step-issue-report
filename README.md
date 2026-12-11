@@ -30,8 +30,8 @@ no state, and it writes nothing anywhere.
   repository came from the user's setting. A history that couldn't be read for any of the files gives "No commit could
   be checked", never a partial list. No GitHub token, or a repository setting that couldn't be read, is said once, in
   the summary. Each value is checked against the entry: a GitHub part it can't read puts the issue in
-  `coverage.notChecked`, never "no commits". The caller asks for the files `commitFiles(frames)` gives, from
-  `yearBefore(firstSeen)` on (both exported by `lib/issue-report.js`). No token, or an unreadable setting, is the whole
+  `coverage.notChecked`, never "no commits". The caller asks for the files `commitFiles(frames)` gives, each by
+  its `sourcePath`, from `yearBefore(firstSeen)` on (all three exported by `lib/issue-report.js`). No token, or an unreadable setting, is the whole
   run's: given for some issues and not others, the run is refused.
 - **Drafts, not writes.** Each entry carries a draft: a comment for the matched Linear issue when it is open,
   else a new issue with Sentry's title quoted. Drafts give the window's dates, since they are read in Linear.
