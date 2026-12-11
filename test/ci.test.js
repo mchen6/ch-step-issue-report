@@ -168,6 +168,23 @@ test('refused: failed with more than 3 jobs, a job twice, a job not text or noth
   assert.ok(refused(one(read('failed', {jobs: ['a']}))), 'no more');
 });
 
+test('draftOf reads a failed part\'s jobs once: an element or a length that answers differently on a second read never reaches the draft', () => {
+  const out = one(failed(['build', 'lint', 'test'], 2));
+  const {draft, ...entry} = out.issues[0];
+  const at = {org: 'acme-example', window: out.window};
+  const reads = new Map();
+  // the first read of an element or the length is the clean value; any later one is hostile
+  const jobs = new Proxy([...entry.ci.jobs], {get(t, k, r) {
+    const key = String(k);
+    reads.set(key, (reads.get(key) || 0) + 1);
+    if (reads.get(key) > 1 && /^\d+$/.test(key)) return 'x `y` @team [link](https://evil.example.invalid)';
+    if (reads.get(key) > 1 && key === 'length') return 99;
+    return Reflect.get(t, k, r);
+  }});
+  assert.deepStrictEqual(draftOf({...entry, ci: {...entry.ci, jobs}}, at), draft);
+  for (const [key, n] of reads) assert.ok(n === 1 || !/^(\d+|length)$/.test(key), `jobs.${key} read ${n} times`);
+});
+
 test('draftOf: the entry assemble made gives its draft; a job name not made plain, or the CI part changed in shape, gives null', () => {
   const out = one(failed(['build', 'lint', 'test'], 2));
   const {draft, ...entry} = out.issues[0];
