@@ -4,7 +4,7 @@
 // "nothing failed".
 const test = require('node:test');
 const assert = require('node:assert');
-const {assemble, draftOf, CI_RUNS_LISTED, CI_JOBS_SHOWN, CI_JOB_MAX} = require('../lib/issue-report');
+const {assemble, draftOf, CI_RUNS_LISTED, CI_JOBS_SHOWN, CI_JOB_MAX, CI_FAILED_RUNS_READ} = require('../lib/issue-report');
 
 const WINDOW = {from: '2026-11-23T00:00:00Z', to: '2026-11-30T00:00:00Z'};
 const SHA = (c) => c.repeat(40);
@@ -19,7 +19,7 @@ const run = (issues) => assemble({org: 'acme-example', window: WINDOW, issues,
 const one = (ci, github, extra) => run([issue(ci, github, extra)]);
 const body = (out) => out.issues[0].draft.body.split('\n');
 const read = (state, more = {}) => ({state, repo: REPO, commit: SHA('a'), ...more});
-const failed = (jobs, more = 0, extra = {}) => read('failed', {jobs, more, ...extra});
+const failed = (jobs, more = 0, extra = {}) => read('failed', {jobs, more, runsFailed: 1, ...extra});
 const UNREADABLE = "an answer this module can't read";
 const refused = (out) => out.issues.length === 0 && out.coverage.notChecked.length === 1 && out.coverage.notChecked[0].what === UNREADABLE;
 const ciLines = (out) => body(out).filter((l) => /\bCI\b/.test(l));
@@ -41,8 +41,28 @@ test('failed: a job name is made plain and cut as a frame file is (no backtick l
   assert.ok(!ciLines(out)[0].slice(ciLines(out)[0].indexOf(':') + 1).replace(/`[^`]*`/g, '').includes('`'), 'no backtick but the code marks');
 });
 
-test('failed before any job ran: no job names, its own line', () => {
-  assert.deepStrictEqual(ciLines(one(failed([]))), ["CI on this release's commit (`aaaaaaa`) failed before any job ran."]);
+test('failed and no failed job named: its own line', () => {
+  assert.deepStrictEqual(ciLines(one(failed([]))), ["CI on this release's commit (`aaaaaaa`) failed, and no failed job could be named."]);
+  assert.deepStrictEqual(ciLines(one(failed([], 0, {runsFailed: 5}))), ["CI on this release's commit (`aaaaaaa`) failed, and no failed job could be named."]);
+});
+
+test(`more than ${CI_FAILED_RUNS_READ} runs failed: the line says how many, and that the jobs named are the newest ${CI_FAILED_RUNS_READ}'s`, () => {
+  assert.strictEqual(CI_FAILED_RUNS_READ, 5);
+  assert.deepStrictEqual(ciLines(one(failed(['build', 'lint', 'test (22)'], 2, {runsFailed: 5}))),
+    ["CI on this release's commit (`aaaaaaa`) failed: `build`, `lint`, `test (22)` and 2 more."]);
+  assert.deepStrictEqual(ciLines(one(failed(['build', 'lint', 'test (22)'], 2, {runsFailed: 7}))),
+    ["CI on this release's commit (`aaaaaaa`) failed in 7 runs. Jobs that failed in the newest 5: `build`, `lint`, `test (22)` and 2 more."]);
+  assert.deepStrictEqual(ciLines(one(failed(['build'], 0, {runsFailed: 6}))),
+    ["CI on this release's commit (`aaaaaaa`) failed in 6 runs. Jobs that failed in the newest 5: `build`."]);
+  assert.deepStrictEqual(ciLines(one(failed([], 0, {runsFailed: 7}))),
+    ["CI on this release's commit (`aaaaaaa`) failed in 7 runs, and no failed job in the newest 5 could be named."]);
+});
+
+test('refused: runsFailed missing, not a whole count of at least 1, or on another state', () => {
+  const {runsFailed, ...without} = failed(['build']);
+  assert.ok(refused(one(without)), 'missing');
+  for (const n of [0, -1, 1.5, '2', null]) assert.ok(refused(one(failed(['build'], 0, {runsFailed: n}))), String(n));
+  assert.ok(refused(one(read('passed', {runsFailed: 1}))), 'on passed');
 });
 
 test('passed, notFound and unread: their lines; notFound says the commit is not among the recent runs, never that no CI ran', () => {
@@ -157,7 +177,7 @@ test('every CI state\'s entry matches entry.schema.json, and every input and ans
   const step = require('../schema.json').issueReportService.assemble;
   const ajv = new Ajv2020({strict: false});
   const states = [[{state: 'off'}, {state: 'off'}], [{state: 'noRepo'}, {state: 'noRepo', why: 'unset'}], [{state: 'noCommit'}], [read('unread')], [read('unread', {commit: null})],
-    [read('notFound')], [read('running')], [read('unclear')], [read('passed')], [read('passed', {commit: 'abc1234'})], [failed([])], [failed(['build'])], [failed(['a', 'b', 'c'], 9)]];
+    [read('notFound')], [read('running')], [read('unclear')], [read('passed')], [read('passed', {commit: 'abc1234'})], [failed([])], [failed(['build'])], [failed(['a', 'b', 'c'], 9)], [failed(['a'], 0, {runsFailed: 8})]];
   let entry;
   for (const [ci, github] of states) {
     const input = {org: 'acme-example', window: WINDOW, issues: [issue(ci, github)], coverage: {issuesListed: 1, calls: 1, deadlineHit: false, notChecked: []}};
@@ -169,7 +189,7 @@ test('every CI state\'s entry matches entry.schema.json, and every input and ans
     entry = e;
   }
   const bad = [{state: 'off', repo: REPO}, {state: 'green'}, {...entry.ci, jobs: ['a', 'b', 'c', 'd']}, {...entry.ci, commit: SHA('A')}, {...entry.ci, commit: 'abc123'}, {...entry.ci, commit: 'a'.repeat(41)}, {...entry.ci, more: -1},
-    {...entry.ci, jobs: ['a', 'a', 'b']}, {...entry.ci, jobs: ['']}, {...entry.ci, jobs: ['x'.repeat(101)]}, {state: 'passed', repo: REPO, commit: SHA('a'), jobs: []}, {state: 'passed', repo: REPO, commit: null}, {...entry.ci, commit: null}];
+    {...entry.ci, jobs: ['a', 'a', 'b']}, {...entry.ci, jobs: ['']}, {...entry.ci, jobs: ['x'.repeat(101)]}, {state: 'passed', repo: REPO, commit: SHA('a'), jobs: []}, {state: 'passed', repo: REPO, commit: null}, {...entry.ci, commit: null}, {...entry.ci, runsFailed: 0}, {...entry.ci, runsFailed: 1.5}];
   for (const ci of bad) assert.ok(!validate({...entry, ci}), JSON.stringify(ci));
   const {ci, ...noCi} = entry;
   assert.ok(!validate(noCi), 'the CI part is required');
