@@ -24,6 +24,13 @@ no state, and it writes nothing anywhere.
   assembled. Only input for the whole run (the org, the window, the list itself, and the read's coverage, whether it was cut short included) is refused.
 - **People by a one-word name only.** A person is named only by a one-word name, such as a login (no spaces, '@' or ':');
   anything else is dropped unless the caller passes `showNames: true`.
+- **The likely commits, as the caller read them.** Each issue comes with what the caller read on GitHub (`github`:
+  `off`, `noRepo`, `noFiles`, `unread`, `noHistory` or `ok`). A new issue's draft names, for each of the first 3 files
+  in its stack trace, the newest commit in the year before the issue was first seen, with its author only when the
+  repository came from the user's setting. A history that couldn't be read for any of the files gives "No commit could
+  be checked", never a partial list. No GitHub token, or a repository setting that couldn't be read, is said once, in
+  the summary. Each value is checked against the entry: a GitHub part it can't read puts the issue in
+  `coverage.notChecked`, never "no commits".
 - **Drafts, not writes.** Each entry carries a draft: a comment for the matched Linear issue when it is open,
   else a new issue with Sentry's title quoted. Drafts give the window's dates, since they are read in Linear.
   The person copies a draft; nothing is posted.

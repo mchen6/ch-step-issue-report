@@ -71,6 +71,9 @@
                 },
                 "linear": {
                   "description": "its Linear match: {match: null or {id, title, state, open, linkedBySentry}, possibleMatch: null or a Linear id}"
+                },
+                "github": {
+                  "description": "what the scenario read on GitHub for it: {state: off}, {state: noRepo, why}, {state: noFiles}, {state: unread or noHistory, repo, source, givenNotUsed} or {state: ok, repo, source, givenNotUsed, files: [{file (the frame's own file), sha, date, by}]}; one it can't read is not checked, never taken as no commits"
                 }
               }
             }
@@ -126,9 +129,9 @@
         "type": "object",
         "properties": {
           "summary": {
-            "title": "one sentence",
+            "title": "one sentence, and a second when no commit was checked in the whole run",
             "type": "string",
-            "maxLength": 300
+            "maxLength": 600
           },
           "window": {
             "title": "the window the issues were read in, two UTC times",
@@ -322,6 +325,253 @@
                   ],
                   "additionalProperties": false
                 },
+                "github": {
+                  "description": "What the scenario read on GitHub about the likely commits behind the issue: off (no GitHub token this run), noRepo (no repository for the Sentry project: why unset, or unreadable when the githubRepos setting couldn't be read), noFiles (the stack trace gives no file to check), unread (GitHub's history couldn't be read, in whole or in part), noHistory (none of the first 3 frame files changed in the repository in the year before firstSeen), or ok (the newest commit before firstSeen of each of those files that has one). A file is one of the entry's first 3 distinct frame files, in frame order, each once, and a date is in the year up to firstSeen: those checks are the reader's. A login (by) only when the repository came from the setting.",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "off"
+                        }
+                      },
+                      "required": [
+                        "state"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "noRepo"
+                        },
+                        "why": {
+                          "type": "string",
+                          "enum": [
+                            "unset",
+                            "unreadable"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "why"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "noFiles"
+                        }
+                      },
+                      "required": [
+                        "state"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "unread",
+                            "noHistory"
+                          ]
+                        },
+                        "repo": {
+                          "type": "string",
+                          "maxLength": 140,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/(?!\\.{1,2}$)[A-Za-z0-9._-]{1,100}$"
+                        },
+                        "source": {
+                          "type": "string",
+                          "const": "setting"
+                        },
+                        "givenNotUsed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "repo",
+                        "source",
+                        "givenNotUsed"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "unread",
+                            "noHistory"
+                          ]
+                        },
+                        "repo": {
+                          "type": "string",
+                          "maxLength": 140,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/(?!\\.{1,2}$)[A-Za-z0-9._-]{1,100}$"
+                        },
+                        "source": {
+                          "type": "string",
+                          "const": "given"
+                        },
+                        "givenNotUsed": {
+                          "type": "boolean",
+                          "const": false
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "repo",
+                        "source",
+                        "givenNotUsed"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "ok"
+                        },
+                        "repo": {
+                          "type": "string",
+                          "maxLength": 140,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/(?!\\.{1,2}$)[A-Za-z0-9._-]{1,100}$"
+                        },
+                        "source": {
+                          "type": "string",
+                          "const": "setting"
+                        },
+                        "givenNotUsed": {
+                          "type": "boolean"
+                        },
+                        "files": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 3,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "file": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 512
+                              },
+                              "sha": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{40}$"
+                              },
+                              "date": {
+                                "type": "string",
+                                "maxLength": 40,
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$"
+                              },
+                              "by": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "maxLength": 44,
+                                "pattern": "^(?:(?=.{1,39}$)[A-Za-z0-9][A-Za-z0-9-]*(?:_[A-Za-z0-9]{3,8})?|(?=.{1,44}$)[A-Za-z0-9][A-Za-z0-9-]*(?:_[A-Za-z0-9]{3,8})?\\[bot\\])$"
+                              }
+                            },
+                            "required": [
+                              "file",
+                              "sha",
+                              "date",
+                              "by"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "repo",
+                        "source",
+                        "givenNotUsed",
+                        "files"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "ok"
+                        },
+                        "repo": {
+                          "type": "string",
+                          "maxLength": 140,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/(?!\\.{1,2}$)[A-Za-z0-9._-]{1,100}$"
+                        },
+                        "source": {
+                          "type": "string",
+                          "const": "given"
+                        },
+                        "givenNotUsed": {
+                          "type": "boolean",
+                          "const": false
+                        },
+                        "files": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 3,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "file": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 512
+                              },
+                              "sha": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{40}$"
+                              },
+                              "date": {
+                                "type": "string",
+                                "maxLength": 40,
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$"
+                              },
+                              "by": {
+                                "type": "null"
+                              }
+                            },
+                            "required": [
+                              "file",
+                              "sha",
+                              "date",
+                              "by"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "repo",
+                        "source",
+                        "givenNotUsed",
+                        "files"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
                 "draft": {
                   "oneOf": [
                     {
@@ -384,6 +634,7 @@
                 "frames",
                 "owner",
                 "linear",
+                "github",
                 "draft"
               ],
               "additionalProperties": false

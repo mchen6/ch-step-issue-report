@@ -13,7 +13,7 @@ const draftOf = (entry, window, more = {}) => draftOfRun(entry, {org: 'acme-exam
 const WINDOW = {from: '2026-11-23T00:00:00Z', to: '2026-11-30T00:00:00Z'};
 const issue = (extra = {}) => ({shortId: 'APP-1F', title: 'TypeError: x is undefined', culprit: 'src/app.js in run', level: 'error',
   count: 12, users: 3, firstSeen: '2026-11-20T10:00:00Z', lastSeen: '2026-11-29T09:00:00Z',
-  frames: [{file: 'src/app.js', function: 'run', line: 42}], assignedTo: 'team-web', linear: {match: null, possibleMatch: null}, ...extra});
+  frames: [{file: 'src/app.js', function: 'run', line: 42}], assignedTo: 'team-web', linear: {match: null, possibleMatch: null}, github: {state: 'off'}, ...extra});
 const assembled = (issues, extra = {}) => assemble({org: 'acme-example', window: WINDOW, issues,
   coverage: {issuesListed: issues.length, calls: 1, deadlineHit: false, notChecked: []}, ...extra}).output;
 const OPEN = {match: {id: 'ENG-41', title: 'Checkout times out', state: 'In Progress', open: true, linkedBySentry: false}, possibleMatch: null};
