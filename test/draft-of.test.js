@@ -154,3 +154,14 @@ test('draftOf answers for the run it is given: a link to another org, or a name 
     assert.strictEqual(draftOfRun(entry, opts), null, JSON.stringify(opts));
   }
 });
+
+test('draftOf takes an entry\'s named as the caller gives it: the entry has only the cleaned file, so true names it', () => {
+  const {entry, window} = made({frames: [{file: 'src/__init__.py', function: null, line: null}], github: {state: 'ok',
+    repo: 'acme-example/api', source: 'setting', givenNotUsed: false,
+    files: [{file: 'src/__init__.py', sha: 'a'.repeat(40), date: '2026-11-20T09:00:00Z', by: null}]}});
+  assert.strictEqual(entry.github.files[0].named, false);
+  const told = copy(entry);
+  told.github.files[0].named = true;
+  const d = draftOf(told, window);
+  assert.ok(d != null && d.body.includes('changed `src/init.py` on'), 'the caller\'s true is taken as given');
+});

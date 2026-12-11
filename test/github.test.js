@@ -292,3 +292,21 @@ test('a control character or whitespace the cleaning folds or trims makes the na
   const named = (file) => one({state: 'ok', ...fromSetting(), files: [commit(file, '2026-11-18T00:00:00Z')]}, {frames: [frame(file)]}).issues[0].github.files[0].named;
   for (const f of ['src/a\t b.js', `src/a ${String.fromCodePoint(0)}b.js`, '\tsrc/a.js', 'src/a.js\n', 'src/a  b.js', ' src/a.js']) assert.strictEqual(named(f), false, JSON.stringify(f));
 });
+
+test('a commit made at firstSeen itself is kept, and the schemas say an ok commit is at or before firstSeen', () => {
+  const out = one({state: 'ok', ...fromSetting(), files: [commit('src/a.js', FIRST, 'jdoe')]});
+  assert.ok(body(out).includes('A possible cause: commit aaaaaaa by jdoe changed `src/a.js` on 2026-11-20, the same day this issue was first seen.'));
+  assert.deepStrictEqual(out.issues[0].github.files.map((f) => f.date), ['2026-11-20T10:00:00.000Z']);
+  const read = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8').replace(/\s+/g, ' ');
+  for (const f of ['entry.schema.json', 'schema.json']) {
+    const text = read(f);
+    assert.ok(!/newest commit before firstSeen/.test(text), `${f}: not "before" alone`);
+    assert.ok(/newest commit at or before firstSeen/.test(text), `${f}: "at or before"`);
+    assert.ok(!/in the year before firstSeen/.test(text) && /in the year up to firstSeen/.test(text), `${f}: noHistory "up to"`);
+  }
+  for (const f of ['README.md', 'api.json']) {
+    const text = read(f);
+    assert.ok(!/newest commit in the year before the issue was first seen/.test(text), `${f}: not "the year before"`);
+    assert.ok(/the newest commit in the year up to when the issue was first seen/.test(text), `${f}: "up to when"`);
+  }
+});
