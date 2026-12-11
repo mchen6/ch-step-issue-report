@@ -224,3 +224,49 @@ test('sourcePath is exported: the path a frame gives with its source scheme take
     ['./src/App.js', 'main.js', '/srv/a.js', 'src/a.js', '__init__.py'], 'only the scheme comes off: the path is never made plain');
   assert.deepStrictEqual(commitFiles([frame('app:///main.js')]).map(sourcePath), ['main.js']);
 });
+
+// A commit line names a file only as the frame gives it: a file whose name the cleaning changed (plain() takes the
+// marks off '__init__.py') is "a file in the stack trace shown", so a line never names a file that does not exist.
+const unnamedLine = (sha7, date, when, by) => `A possible cause: commit ${sha7}${by ? ` by ${by}` : ''} changed a file in the stack trace shown, on ${date}, ${when}.`;
+
+test('a file whose name the cleaning changed is not named in its commit line: src/__init__.py; the frames block stays as it is', () => {
+  const out = one({state: 'ok', ...fromSetting(), files: [commit('src/__init__.py', '2026-11-18T00:00:00Z', 'jdoe')]},
+    {frames: [frame('src/__init__.py')]});
+  const lines = body(out);
+  assert.ok(lines.includes(unnamedLine('aaaaaaa', '2026-11-18', '2 days before this issue was first seen', 'jdoe')), lines.join('\n'));
+  assert.ok(!lines.some((l) => l.startsWith('A possible cause:') && l.includes('init')), 'no name of the file in the commit line');
+  assert.ok(lines.includes('src/init.py'), 'the frames block shows the frame as it did');
+  assert.strictEqual(out.issues[0].github.files[0].named, false);
+});
+
+test('a file the cleaning left as the frame gives it is named: a plain path, a bundler path with only its scheme off', () => {
+  const out = one({state: 'ok', ...fromSetting(), files: [commit('webpack:///./src/App.js', '2026-11-18T00:00:00Z', null), commit('src/b.js', '2026-11-17T00:00:00Z', null, SHA('b'))]},
+    {frames: [frame('webpack:///./src/App.js'), frame('src/b.js')]});
+  const lines = body(out);
+  assert.ok(lines.includes('A possible cause: commit aaaaaaa changed `./src/App.js` on 2026-11-18, 2 days before this issue was first seen.'), lines.join('\n'));
+  assert.ok(lines.includes('A possible cause: commit bbbbbbb changed `src/b.js` on 2026-11-17, 3 days before this issue was first seen.'));
+  assert.deepStrictEqual(out.issues[0].github.files.map((f) => f.named), [true, true]);
+});
+
+test('two files, one named and one not: a line each, in frame order, the count right; draftOf gives the same draft', () => {
+  const out = one({state: 'ok', ...fromSetting(), files: [commit('src/__init__.py', '2026-11-18T00:00:00Z'), commit('src/b.js', '2026-11-17T00:00:00Z', null, SHA('b'))]},
+    {frames: [frame('src/__init__.py'), frame('src/b.js')]});
+  const causes = body(out).filter((l) => l.startsWith('A possible cause:'));
+  assert.deepStrictEqual(causes, [unnamedLine('aaaaaaa', '2026-11-18', '2 days before this issue was first seen'),
+    'A possible cause: commit bbbbbbb changed `src/b.js` on 2026-11-17, 3 days before this issue was first seen.']);
+  const {draft, ...entry} = out.issues[0];
+  assert.deepStrictEqual(draftOf(entry, {org: 'acme-example', window: out.window}), draft);
+});
+
+test('a name is changed by anything the cleaning does to it: a backtick, a control character, a cut; named is a boolean', () => {
+  const named = (file) => one({state: 'ok', ...fromSetting(), files: [commit(file, '2026-11-18T00:00:00Z')]}, {frames: [frame(file)]}).issues[0].github.files[0].named;
+  assert.strictEqual(named('src/a`b.js'), false, 'a backtick becomes a quote');
+  assert.strictEqual(named(`src/a${String.fromCodePoint(0)}b.js`), false, 'a control character becomes a space');
+  assert.strictEqual(named(`src/${'a'.repeat(600)}.js`), false, 'a path cut at its bound');
+  assert.strictEqual(named('src/my_module/a_b.js'), true, 'a mark between two letters is kept');
+  const out = one({state: 'ok', ...fromSetting(), files: [commit('src/a.js', '2026-11-18T00:00:00Z')]});
+  const {draft, ...entry} = out.issues[0];
+  const withNamed = (v) => ({...entry, github: {...entry.github, files: [{...entry.github.files[0], named: v}]}});
+  for (const v of [undefined, null, 'true', 1]) assert.strictEqual(draftOf(withNamed(v), {org: 'acme-example', window: out.window}), null, String(v));
+  assert.ok(draftOf(withNamed(false), {org: 'acme-example', window: out.window}).body.includes(unnamedLine('aaaaaaa', '2026-11-18', '2 days before this issue was first seen')));
+});

@@ -317,13 +317,18 @@
                     ],
                     "maxLength": 44,
                     "pattern": "^(?:(?=.{1,39}$)[A-Za-z0-9][A-Za-z0-9-]*(?:_[A-Za-z0-9]{3,8})?|(?=.{1,44}$)[A-Za-z0-9][A-Za-z0-9-]*(?:_[A-Za-z0-9]{3,8})?\\[bot\\])$"
+                  },
+                  "named": {
+                    "type": "boolean",
+                    "description": "Whether the commit's line names the file: true when the cleaning left the path as the frame gives it (only its scheme, control characters and backticks taken off), false when it changed it (as '__init__.py'), and the line says \"a file in the stack trace shown\"."
                   }
                 },
                 "required": [
                   "file",
                   "sha",
                   "date",
-                  "by"
+                  "by",
+                  "named"
                 ],
                 "additionalProperties": false
               }
@@ -377,13 +382,18 @@
                   },
                   "by": {
                     "type": "null"
+                  },
+                  "named": {
+                    "type": "boolean",
+                    "description": "Whether the commit's line names the file: true when the cleaning left the path as the frame gives it (only its scheme, control characters and backticks taken off), false when it changed it (as '__init__.py'), and the line says \"a file in the stack trace shown\"."
                   }
                 },
                 "required": [
                   "file",
                   "sha",
                   "date",
-                  "by"
+                  "by",
+                  "named"
                 ],
                 "additionalProperties": false
               }
