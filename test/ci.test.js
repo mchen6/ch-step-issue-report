@@ -209,3 +209,17 @@ test('the bounds the scenario reads from here: 100 runs listed, 3 jobs shown, a 
   assert.strictEqual(CI_JOBS_SHOWN, 3);
   assert.strictEqual(CI_JOB_MAX, 100);
 });
+
+test('every CI state is named in each description of the ci part (schema.json\'s input and output, entry.schema.json)', () => {
+  const STATES = ['off', 'noRepo', 'noCommit', 'unread', 'notFound', 'notInRepo', 'failed', 'unclear', 'running', 'passed'];
+  const found = [];
+  const walk = (x) => {
+    if (Array.isArray(x)) { x.forEach(walk); return; }
+    if (x == null || typeof x !== 'object') return;
+    if (typeof x.description === 'string' && /^what the scenario read about CI/i.test(x.description)) found.push(x.description);
+    Object.values(x).forEach(walk);
+  };
+  for (const f of ['schema.json', 'entry.schema.json']) walk(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8')));
+  assert.ok(found.length >= 3, `descriptions found: ${found.length}`);
+  for (const d of found) for (const s of STATES) assert.ok(new RegExp(`\\b${s}\\b`).test(d), `${s} missing in: ${d.slice(0, 60)}`);
+});

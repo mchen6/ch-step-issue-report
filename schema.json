@@ -76,7 +76,7 @@
                   "description": "what the scenario read on GitHub for it: {state: off}, {state: noRepo, why}, {state: noFiles}, {state: unread or noHistory, repo, source, givenNotUsed} or {state: ok, repo, source, givenNotUsed, files: [{file (the frame's own file), sha, date, by}]}; one it can't read is not checked, never taken as no commits"
                 },
                 "ci": {
-                  "description": "what the scenario read about CI on the commit of the issue's release: {state: off, noRepo or noCommit}, {state: unread, notFound, running, unclear or passed, repo, commit (null only when unread)} or {state: failed, repo, commit, jobs (the first 3 names of the jobs that failed in the newest 5 failed runs, as GitHub gives them, distinct and with text left once made plain and cut to 100), more (how many more of those), runsFailed (how many runs failed)}; one it can't read is not checked, never taken as nothing failed"
+                  "description": "what the scenario read about CI on the commit of the issue's release: {state: off, noRepo or noCommit}, {state: unread, notFound, notInRepo, running, unclear or passed, repo, commit (null only when unread)} or {state: failed, repo, commit, jobs (the first 3 names of the jobs that failed in the newest 5 failed runs, as GitHub gives them, distinct and with text left once made plain and cut to 100), more (how many more of those), runsFailed (how many runs failed)}; one it can't read is not checked, never taken as nothing failed"
                 }
               }
             }
