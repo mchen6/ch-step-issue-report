@@ -27,6 +27,8 @@ no state, and it writes nothing anywhere.
 - **Drafts, not writes.** Each entry carries a draft: a comment for the matched Linear issue when it is open,
   else a new issue with Sentry's title quoted. Drafts give the window's dates, since they are read in Linear.
   The person copies a draft; nothing is posted.
+- **The entry's contract ships.** `entry.schema.json`, the shape of one entry, is in the package; a module that passes
+  entries on keeps a byte-equal copy and pins its sha256.
 
 ## Development
 

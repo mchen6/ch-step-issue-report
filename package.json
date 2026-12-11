@@ -1,6 +1,6 @@
 {
   "name": "@countinghouse/ch-step-issue-report",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "countinghouse step module: the Sentry-to-Linear answer assembled, one entry per Sentry issue from a fixed field allowlist, with drafts built from ids and fenced text.",
   "license": "Apache-2.0",
   "repository": {
@@ -16,6 +16,7 @@
   "files": [
     "api.json",
     "schema.json",
+    "entry.schema.json",
     "handlers/",
     "lib/"
   ],
