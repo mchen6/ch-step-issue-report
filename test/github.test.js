@@ -58,8 +58,8 @@ test('givenNotUsed: its line, only with source setting', () => {
 });
 
 test('noHistory says how many files it read: the file, the 2 files, the 3 files, the first 3 files (a file in two frames once)', () => {
-  const tail = 'in this issue\'s stack trace changed in `acme-example/api` in the year before the issue was first seen.';
-  const cases = [[[frame('src/a.js'), frame('src/a.js')], "The file in this issue's stack trace didn't change in `acme-example/api` in the year before the issue was first seen."],
+  const tail = 'in the stack trace shown changed in `acme-example/api` in the year before the issue was first seen.';
+  const cases = [[[frame('src/a.js'), frame('src/a.js')], "The file in the stack trace shown didn't change in `acme-example/api` in the year before the issue was first seen."],
     [[frame('src/a.js'), frame('src/b.js'), frame('src/a.js')], `None of the 2 files ${tail}`],
     [[frame('src/a.js'), frame('src/b.js'), frame('src/c.js')], `None of the 3 files ${tail}`],
     [[frame('src/a.js'), frame('src/b.js'), frame('src/c.js'), frame('src/d.js')], `None of the first 3 files ${tail}`]];
@@ -69,7 +69,7 @@ test('noHistory says how many files it read: the file, the 2 files, the 3 files,
 test('the per-entry lines: no repository set, the history unread, no file to check (no frame, or none left once made plain)', () => {
   assert.ok(body(one({state: 'noRepo', why: 'unset'})).includes('No commit could be checked (no GitHub repository is set for this Sentry project).'));
   assert.ok(body(one({state: 'unread', ...fromSetting()})).includes("No commit could be checked (GitHub's history couldn't be read)."));
-  const noFile = "No commit could be checked (this issue's stack trace gives no file to check).";
+  const noFile = "No commit could be checked (the stack trace shown gives no file to check).";
   assert.ok(body(one({state: 'noFiles'}, {frames: []})).includes(noFile));
   assert.ok(body(one({state: 'noFiles'}, {frames: [frame(' ' + String.fromCodePoint(0x200b) + ' ')]})).includes(noFile), 'every frame cleans to empty');
   assert.ok(!body(one({state: 'unread', ...fromSetting()})).some((l) => l.startsWith('Repository:')), 'no repository line without commits');
