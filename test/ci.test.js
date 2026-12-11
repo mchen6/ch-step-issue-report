@@ -47,9 +47,16 @@ test('failed before any job ran: no job names, its own line', () => {
 
 test('passed, notFound and unread: their lines; notFound says the commit is not among the recent runs, never that no CI ran', () => {
   assert.deepStrictEqual(ciLines(one(read('passed'))), ["No CI job failed on this release's commit (`aaaaaaa`)."]);
-  assert.deepStrictEqual(ciLines(one(read('notFound'))), [`This release's commit (\`aaaaaaa\`) is not among the last ${CI_RUNS_LISTED} CI runs of \`acme-example/api\`.`]);
+  assert.deepStrictEqual(ciLines(one(read('notFound'))), [`No CI run for this release's commit (\`aaaaaaa\`) was found among the last ${CI_RUNS_LISTED} runs of \`acme-example/api\`.`]);
   assert.strictEqual(CI_RUNS_LISTED, 100);
-  assert.deepStrictEqual(ciLines(one(read('unread'))), ["CI on this release's commit couldn't be checked."]);
+  assert.deepStrictEqual(ciLines(one(read('unread'))), ["CI on this release's commit (`aaaaaaa`) couldn't be checked."]);
+  assert.deepStrictEqual(ciLines(one(read('unread', {commit: null}))), ["CI on this release's commit couldn't be checked."]);
+});
+
+test('a commit is null only when unread (the release itself couldn\'t be read); any other state with none is refused', () => {
+  for (const state of ['notFound', 'running', 'passed']) assert.ok(refused(one(read(state, {commit: null}))), state);
+  assert.ok(refused(one(failed(['build'], 0, {commit: null}))), 'failed');
+  assert.ok(refused(one(read('unread', {commit: undefined}))), 'undefined is not null');
 });
 
 test('noCommit and running: no CI line; off and noRepo: none beyond the GitHub part\'s', () => {
@@ -108,7 +115,7 @@ test('a commit 7 to 40 hex, as the release gives it: the first 7 are shown, what
   assert.deepStrictEqual(at('a'.repeat(39)), ["No CI job failed on this release's commit (`aaaaaaa`)."]);
   assert.deepStrictEqual(ciLines(one(failed(['build'], 0, {commit: 'abc1234'}))), ["CI on this release's commit (`abc1234`) failed: `build`."]);
   assert.deepStrictEqual(ciLines(one(read('notFound', {commit: 'abc1234'}))),
-    [`This release's commit (\`abc1234\`) is not among the last ${CI_RUNS_LISTED} CI runs of \`acme-example/api\`.`]);
+    [`No CI run for this release's commit (\`abc1234\`) was found among the last ${CI_RUNS_LISTED} runs of \`acme-example/api\`.`]);
 });
 
 test('refused: failed with more than 3 jobs, a job twice, a job not text or nothing once made plain, more not a count, more beside fewer than 3', () => {
@@ -142,7 +149,7 @@ test('every CI state\'s entry matches entry.schema.json, and every input and ans
   const validate = new Ajv2020({strict: true, allErrors: true}).compile(require('../entry.schema.json'));
   const step = require('../schema.json').issueReportService.assemble;
   const ajv = new Ajv2020({strict: false});
-  const states = [[{state: 'off'}, {state: 'off'}], [{state: 'noRepo'}, {state: 'noRepo', why: 'unset'}], [{state: 'noCommit'}], [read('unread')],
+  const states = [[{state: 'off'}, {state: 'off'}], [{state: 'noRepo'}, {state: 'noRepo', why: 'unset'}], [{state: 'noCommit'}], [read('unread')], [read('unread', {commit: null})],
     [read('notFound')], [read('running')], [read('passed')], [read('passed', {commit: 'abc1234'})], [failed([])], [failed(['build'])], [failed(['a', 'b', 'c'], 9)]];
   let entry;
   for (const [ci, github] of states) {
@@ -155,7 +162,7 @@ test('every CI state\'s entry matches entry.schema.json, and every input and ans
     entry = e;
   }
   const bad = [{state: 'off', repo: REPO}, {state: 'green'}, {...entry.ci, jobs: ['a', 'b', 'c', 'd']}, {...entry.ci, commit: SHA('A')}, {...entry.ci, commit: 'abc123'}, {...entry.ci, commit: 'a'.repeat(41)}, {...entry.ci, more: -1},
-    {...entry.ci, jobs: ['a', 'a', 'b']}, {...entry.ci, jobs: ['']}, {...entry.ci, jobs: ['x'.repeat(101)]}, {state: 'passed', repo: REPO, commit: SHA('a'), jobs: []}];
+    {...entry.ci, jobs: ['a', 'a', 'b']}, {...entry.ci, jobs: ['']}, {...entry.ci, jobs: ['x'.repeat(101)]}, {state: 'passed', repo: REPO, commit: SHA('a'), jobs: []}, {state: 'passed', repo: REPO, commit: null}, {...entry.ci, commit: null}];
   for (const ci of bad) assert.ok(!validate({...entry, ci}), JSON.stringify(ci));
   const {ci, ...noCi} = entry;
   assert.ok(!validate(noCi), 'the CI part is required');
