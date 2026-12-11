@@ -3,7 +3,6 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-require('./support');
 const {assemble, draftOf: draftOfRun} = require('../lib/issue-report');
 // the run's org and the window; showNames as the run had it
 const draftOf = (entry, window, more = {}) => draftOfRun(entry, {org: 'acme-example', window, ...more});

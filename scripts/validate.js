@@ -22,6 +22,9 @@ try {
   const extracted = spawnSync('tar', ['-xzf', tarball, '-C', tmp], {encoding: 'utf8'});
   if (extracted.status !== 0) { process.stderr.write(extracted.stderr); process.exitCode = 2; return; }
   const validator = require.resolve('countinghouse/bin/countinghouse-validate.js', {paths: [root]});
+  // (which runtime checked it, in CI's log)
+  const runtime = require(require.resolve('countinghouse/package.json', {paths: [root]}));
+  process.stdout.write(`validated with countinghouse ${runtime.version}\n`);
   const result = spawnSync(process.execPath, [validator, path.join(tmp, 'package')], {stdio: 'inherit'});
   process.exitCode = result.status == null ? 2 : result.status;
 } finally {

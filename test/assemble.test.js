@@ -1,8 +1,11 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-require('./support');
-const assemble = require('../handlers/issueReportService/assemble');
+const {CountinghouseError} = require('countinghouse/lib/countinghouse-error');
+// the handler as the runtime calls it: (input, ctx), ctx.error the runtime's
+const ctx = {error: (code, message, details, opts) => CountinghouseError.moduleOwn(code, message, details, '@countinghouse/ch-step-issue-report', opts)};
+const handler = require('../handlers/issueReportService/assemble');
+const assemble = (input) => handler(input, ctx);
 const {assemble: assembleLib} = require('../lib/issue-report');
 // one issue as ch-access-sentry's recentIssues answers it (its fields, its link included)
 const issue = (extra = {}) => ({shortId: 'APP-1F', link: 'https://acme-example.sentry.io/issues/APP-1F', title: 'TypeError: x is undefined', culprit: 'src/app.js in run', level: 'error',
@@ -247,7 +250,7 @@ test("input for the whole run it can't take is refused, naming what, never echoi
     [{issues: [], coverage: {issuesListed: 0, calls: 1, deadlineHit: 'no', notChecked: []}}, /deadlineHit/],
     [{window: {from: '2026-11-23T00:00:00.5Z', to: '2026-11-23T00:00:00.25Z'}, issues: []}, /window/],
     [{window: {from: '2026-02-30T00:00:00Z', to: '2026-03-05T00:00:00Z'}, issues: []}, /window/], [{window: {from: '2026-11-23T24:00:00Z', to: '2026-11-30T00:00:00Z'}, issues: []}, /window/]]) {
-    await assert.rejects(run(input), (err) => (err.code === 'ARGUMENTS_INVALID' || err.errorCode === 'ARGUMENTS_INVALID') && why.test(err.message) && !err.message.includes('Acme Inc'), JSON.stringify(input).slice(0, 60));
+    await assert.rejects(run(input), (err) => err.code === 'INPUT_REJECTED' && err.kind === 'caller' && err.httpStatus === 400 && why.test(err.message) && !err.message.includes('Acme Inc'), JSON.stringify(input).slice(0, 60));
   }
 });
 
