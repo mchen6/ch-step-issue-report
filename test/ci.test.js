@@ -93,6 +93,14 @@ test('noCommit and running: no CI line; off and noRepo: none beyond the GitHub p
   assert.deepStrictEqual(ciLines(one({state: 'noRepo'}, {state: 'noRepo', why: 'unset'})), []);
 });
 
+test('notAllowed: no CI line beyond the GitHub part\'s, and only beside the GitHub part\'s own notAllowed', () => {
+  assert.deepStrictEqual(ciLines(one({state: 'notAllowed'}, {state: 'notAllowed'})), []);
+  assert.ok(refused(one({state: 'notAllowed'})), 'ci notAllowed, github not');
+  assert.ok(refused(one(read('passed'), {state: 'notAllowed'})), 'github notAllowed, ci read');
+  assert.ok(refused(one({state: 'off'}, {state: 'notAllowed'})), 'github notAllowed, ci off');
+  assert.ok(refused(one({state: 'notAllowed'}, {state: 'off'})), 'github off, ci notAllowed');
+});
+
 test('the CI lines come after the GitHub lines and before the Linear and Sentry lines', () => {
   const lines = body(one(failed(['build']), noHistory, {linear: {match: null, possibleMatch: 'ENG-7'}}));
   const at = (s) => lines.findIndex((l) => l.startsWith(s));
@@ -202,7 +210,7 @@ test('every CI state\'s entry matches entry.schema.json, and every input and ans
   const validate = new Ajv2020({strict: true, allErrors: true}).compile(require('../entry.schema.json'));
   const step = require('../schema.json').issueReportService.assemble;
   const ajv = new Ajv2020({strict: false});
-  const states = [[{state: 'off'}, {state: 'off'}], [{state: 'noRepo'}, {state: 'noRepo', why: 'unset'}], [{state: 'noCommit'}], [read('unread')], [read('unread', {commit: null})],
+  const states = [[{state: 'off'}, {state: 'off'}], [{state: 'notAllowed'}, {state: 'notAllowed'}], [{state: 'noRepo'}, {state: 'noRepo', why: 'unset'}], [{state: 'noCommit'}], [read('unread')], [read('unread', {commit: null})],
     [read('notFound')], [read('notInRepo')], [read('running')], [read('unclear')], [read('passed')], [read('passed', {commit: SHA('b')})], [failed([])], [failed(['build'])], [failed(['a', 'b', 'c'], 9)], [failed(['a'], 0, {runsFailed: 8})]];
   let entry;
   for (const [ci, github] of states) {
@@ -228,7 +236,7 @@ test('the bounds the scenario reads from here: 100 runs listed, 3 jobs shown, a 
 });
 
 test('every CI state is named in each description of the ci part (schema.json\'s input and output, entry.schema.json)', () => {
-  const STATES = ['off', 'noRepo', 'noCommit', 'unread', 'notFound', 'notInRepo', 'failed', 'unclear', 'running', 'passed'];
+  const STATES = ['off', 'notAllowed', 'noRepo', 'noCommit', 'unread', 'notFound', 'notInRepo', 'failed', 'unclear', 'running', 'passed'];
   const found = [];
   const walk = (x) => {
     if (Array.isArray(x)) { x.forEach(walk); return; }
