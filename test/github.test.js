@@ -1,5 +1,5 @@
 'use strict';
-// Each entry's GitHub part: what the scenario read about the likely commits behind a Sentry issue, checked here and said
+// Each entry's GitHub part: what the scenario read about the last commits to the stack trace's files, checked here and said
 // in a new issue's body; the run-wide states said once, in the summary.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -29,12 +29,13 @@ test('ok: one line a file, with its login only from the setting; the days are wh
     commit('src/b.js', '2026-11-19T23:00:00Z', 'dependabot[bot]', SHA('b')),
     commit('src/c.js', '2026-11-10T08:00:00.5Z', null, SHA('c'))]});
   const lines = body(out);
-  assert.ok(lines.includes(`A possible cause: commit aaaaaaa by jdoe changed \`src/a.js\` on 2026-11-20, the same day this issue was first seen.`), lines.join('\n'));
-  assert.ok(lines.includes(`A possible cause: commit bbbbbbb by dependabot[bot] changed \`src/b.js\` on 2026-11-19, 1 day before this issue was first seen.`), 'a commit 11 hours before, on the day before, is 1 day');
-  assert.ok(lines.includes(`A possible cause: commit ccccccc changed \`src/c.js\` on 2026-11-10, 10 days before this issue was first seen.`), 'no login: the form without "by"');
+  assert.ok(lines.includes(`The last commit on the default branch to change \`src/a.js\`, a file in the stack trace shown, dated no later than when this issue was first seen: aaaaaaa by jdoe, on 2026-11-20 (the same day).`), lines.join('\n'));
+  assert.ok(lines.includes(`The last commit on the default branch to change \`src/b.js\`, a file in the stack trace shown, dated no later than when this issue was first seen: bbbbbbb by dependabot[bot], on 2026-11-19 (1 day before).`), 'a commit 11 hours before, on the day before, is 1 day');
+  assert.ok(lines.includes(`The last commit on the default branch to change \`src/c.js\`, a file in the stack trace shown, dated no later than when this issue was first seen: ccccccc, on 2026-11-10 (10 days before).`), 'no login: the form without "by"');
   assert.ok(lines.includes('Repository: `acme-example/api`, from your settings.'));
   const at = (s) => lines.findIndex((l) => l.startsWith(s));
-  assert.ok(at('A possible cause: commit aaaaaaa') < at('A possible cause: commit bbbbbbb') && at('A possible cause: commit ccccccc') < at('Repository:'), 'in file order, then the repository once');
+  const of = (file) => at(`The last commit on the default branch to change \`${file}\``);
+  assert.ok(of('src/a.js') < of('src/b.js') && of('src/b.js') < of('src/c.js') && of('src/c.js') < at('Repository:'), 'in file order, then the repository once');
   assert.ok(at('Repository:') < at('Sentry issue:'), 'before the Sentry link');
   assert.deepStrictEqual(out.issues[0].github.files.map((f) => f.date), ['2026-11-20T00:30:00.000Z', '2026-11-19T23:00:00.000Z', '2026-11-10T08:00:00.500Z'], 'times re-made with milliseconds');
 });
@@ -42,7 +43,7 @@ test('ok: one line a file, with its login only from the setting; the days are wh
 test('ok from the agent\'s input: no login, "as given for this run"; a login with source given is refused, here and by draftOf', () => {
   const given = {repo: 'Acme-Example/API', source: 'given', givenNotUsed: false};
   const out = one({state: 'ok', ...given, files: [commit('src/a.js', '2026-11-15T00:00:00Z')]});
-  assert.ok(body(out).includes('A possible cause: commit aaaaaaa changed `src/a.js` on 2026-11-15, 5 days before this issue was first seen.'));
+  assert.ok(body(out).includes('The last commit on the default branch to change `src/a.js`, a file in the stack trace shown, dated no later than when this issue was first seen: aaaaaaa, on 2026-11-15 (5 days before).'));
   assert.ok(body(out).includes('Repository: `Acme-Example/API`, as given for this run.'), 'the repository as its source gives it');
   assert.ok(refused(one({state: 'ok', ...given, files: [commit('src/a.js', '2026-11-15T00:00:00Z', 'jdoe')]})), 'a login with source given');
   const {draft, ...entry} = out.issues[0];
@@ -59,8 +60,8 @@ test('givenNotUsed: its line, only with source setting', () => {
 });
 
 test('noHistory says how many files it read: the file, the 2 files, the 3 files, the first 3 files (a file in two frames once)', () => {
-  const tail = 'in the stack trace shown changed in `acme-example/api` in the year before the issue was first seen.';
-  const cases = [[[frame('src/a.js'), frame('src/a.js')], "The file in the stack trace shown didn't change in `acme-example/api` in the year before the issue was first seen."],
+  const tail = 'in the stack trace shown changed on the default branch of `acme-example/api` in the year before the issue was first seen.';
+  const cases = [[[frame('src/a.js'), frame('src/a.js')], "The file in the stack trace shown didn't change on the default branch of `acme-example/api` in the year before the issue was first seen."],
     [[frame('src/a.js'), frame('src/b.js'), frame('src/a.js')], `None of the 2 files ${tail}`],
     [[frame('src/a.js'), frame('src/b.js'), frame('src/c.js')], `None of the 3 files ${tail}`],
     [[frame('src/a.js'), frame('src/b.js'), frame('src/c.js'), frame('src/d.js')], `None of the first 3 files ${tail}`]];
@@ -283,15 +284,16 @@ test('sourcePath is exported: the path a frame gives with its source scheme take
 });
 
 // A commit line names a file only as the frame gives it: a file whose name the cleaning changed (plain() takes the
-// marks off '__init__.py') is "a file in the stack trace shown", so a line never names a file that does not exist.
-const unnamedLine = (sha7, date, when, by) => `A possible cause: commit ${sha7}${by ? ` by ${by}` : ''} changed a file in the stack trace shown, on ${date}, ${when}.`;
+// marks off '__init__.py') is "a file in the stack trace shown whose name can't be given here", so a line never names
+// a file that does not exist.
+const unnamedLine = (sha7, date, when, by) => `The last commit on the default branch to change a file in the stack trace shown whose name can't be given here, dated no later than when this issue was first seen: ${sha7}${by ? ` by ${by}` : ''}, on ${date} (${when}).`;
 
 test('a file whose name the cleaning changed is not named in its commit line: src/__init__.py; the frames block stays as it is', () => {
   const out = one({state: 'ok', ...fromSetting(), files: [commit('src/__init__.py', '2026-11-18T00:00:00Z', 'jdoe')]},
     {frames: [frame('src/__init__.py')]});
   const lines = body(out);
-  assert.ok(lines.includes(unnamedLine('aaaaaaa', '2026-11-18', '2 days before this issue was first seen', 'jdoe')), lines.join('\n'));
-  assert.ok(!lines.some((l) => l.startsWith('A possible cause:') && l.includes('init')), 'no name of the file in the commit line');
+  assert.ok(lines.includes(unnamedLine('aaaaaaa', '2026-11-18', '2 days before', 'jdoe')), lines.join('\n'));
+  assert.ok(!lines.some((l) => l.startsWith('The last commit ') && l.includes('init')), 'no name of the file in the commit line');
   assert.ok(lines.includes('src/init.py'), 'the frames block shows the frame as it did');
   assert.strictEqual(out.issues[0].github.files[0].named, false);
 });
@@ -300,19 +302,38 @@ test('a file the cleaning left as the frame gives it is named: a plain path, a b
   const out = one({state: 'ok', ...fromSetting(), files: [commit('webpack:///./src/App.js', '2026-11-18T00:00:00Z', null), commit('src/b.js', '2026-11-17T00:00:00Z', null, SHA('b'))]},
     {frames: [frame('webpack:///./src/App.js'), frame('src/b.js')]});
   const lines = body(out);
-  assert.ok(lines.includes('A possible cause: commit aaaaaaa changed `./src/App.js` on 2026-11-18, 2 days before this issue was first seen.'), lines.join('\n'));
-  assert.ok(lines.includes('A possible cause: commit bbbbbbb changed `src/b.js` on 2026-11-17, 3 days before this issue was first seen.'));
+  assert.ok(lines.includes('The last commit on the default branch to change `./src/App.js`, a file in the stack trace shown, dated no later than when this issue was first seen: aaaaaaa, on 2026-11-18 (2 days before).'), lines.join('\n'));
+  assert.ok(lines.includes('The last commit on the default branch to change `src/b.js`, a file in the stack trace shown, dated no later than when this issue was first seen: bbbbbbb, on 2026-11-17 (3 days before).'));
   assert.deepStrictEqual(out.issues[0].github.files.map((f) => f.named), [true, true]);
 });
 
 test('two files, one named and one not: a line each, in frame order, the count right; draftOf gives the same draft', () => {
   const out = one({state: 'ok', ...fromSetting(), files: [commit('src/__init__.py', '2026-11-18T00:00:00Z'), commit('src/b.js', '2026-11-17T00:00:00Z', null, SHA('b'))]},
     {frames: [frame('src/__init__.py'), frame('src/b.js')]});
-  const causes = body(out).filter((l) => l.startsWith('A possible cause:'));
-  assert.deepStrictEqual(causes, [unnamedLine('aaaaaaa', '2026-11-18', '2 days before this issue was first seen'),
-    'A possible cause: commit bbbbbbb changed `src/b.js` on 2026-11-17, 3 days before this issue was first seen.']);
+  const commits = body(out).filter((l) => l.startsWith('The last commit '));
+  assert.deepStrictEqual(commits, [unnamedLine('aaaaaaa', '2026-11-18', '2 days before'),
+    'The last commit on the default branch to change `src/b.js`, a file in the stack trace shown, dated no later than when this issue was first seen: bbbbbbb, on 2026-11-17 (3 days before).']);
   const {draft, ...entry} = out.issues[0];
   assert.deepStrictEqual(draftOf(entry, {org: 'acme-example', window: out.window}), draft);
+});
+
+test('a file not named beside a named one with a later commit: its line is of that one file, never the last commit to any of them', () => {
+  const out = one({state: 'ok', ...fromSetting(), files: [commit('src/__init__.py', '2026-11-10T00:00:00Z', 'jdoe'), commit('src/b.js', '2026-11-19T00:00:00Z', 'jdoe', SHA('b'))]},
+    {frames: [frame('src/__init__.py'), frame('src/b.js')]});
+  assert.deepStrictEqual(body(out).filter((l) => l.startsWith('The last commit ')), [
+    "The last commit on the default branch to change a file in the stack trace shown whose name can't be given here, dated no later than when this issue was first seen: aaaaaaa by jdoe, on 2026-11-10 (10 days before).",
+    'The last commit on the default branch to change `src/b.js`, a file in the stack trace shown, dated no later than when this issue was first seen: bbbbbbb by jdoe, on 2026-11-19 (1 day before).']);
+});
+
+test('every line about a file\'s commits says the default branch: named or not, with a login or not, and no history', () => {
+  const first = (github, frames) => body(one(github, {frames})).filter((l) => /^(?:The last commit|The file in|None of the) /.test(l));
+  const ok = (file, by) => first({state: 'ok', ...fromSetting(), files: [commit(file, '2026-11-18T00:00:00Z', by)]}, [frame(file)]);
+  const none = (...files) => first({state: 'noHistory', ...fromSetting()}, files.map(frame));
+  for (const lines of [ok('src/a.js', 'jdoe'), ok('src/a.js', null), ok('src/__init__.py', 'jdoe'), ok('src/__init__.py', null),
+    none('a.js'), none('a.js', 'b.js'), none('a.js', 'b.js', 'c.js', 'd.js')]) {
+    assert.strictEqual(lines.length, 1, lines.join('\n'));
+    assert.ok(lines[0].includes(' on the default branch '), lines[0]);
+  }
 });
 
 test('a name is changed by anything the cleaning does to it: a backtick, a control character, a cut; named is a boolean', () => {
@@ -325,7 +346,7 @@ test('a name is changed by anything the cleaning does to it: a backtick, a contr
   const {draft, ...entry} = out.issues[0];
   const withNamed = (v) => ({...entry, github: {...entry.github, files: [{...entry.github.files[0], named: v}]}});
   for (const v of [undefined, null, 'true', 1]) assert.strictEqual(draftOf(withNamed(v), {org: 'acme-example', window: out.window}), null, String(v));
-  assert.ok(draftOf(withNamed(false), {org: 'acme-example', window: out.window}).body.includes(unnamedLine('aaaaaaa', '2026-11-18', '2 days before this issue was first seen')));
+  assert.ok(draftOf(withNamed(false), {org: 'acme-example', window: out.window}).body.includes(unnamedLine('aaaaaaa', '2026-11-18', '2 days before')));
 });
 
 test('named is decided on the frame\'s own text: a caller sending the cleaned name back is refused, not named', () => {
@@ -342,18 +363,87 @@ test('a control character or whitespace the cleaning folds or trims makes the na
 
 test('a commit made at firstSeen itself is kept, and the schemas say an ok commit is at or before firstSeen', () => {
   const out = one({state: 'ok', ...fromSetting(), files: [commit('src/a.js', FIRST, 'jdoe')]});
-  assert.ok(body(out).includes('A possible cause: commit aaaaaaa by jdoe changed `src/a.js` on 2026-11-20, the same day this issue was first seen.'));
+  assert.ok(body(out).includes('The last commit on the default branch to change `src/a.js`, a file in the stack trace shown, dated no later than when this issue was first seen: aaaaaaa by jdoe, on 2026-11-20 (the same day).'));
   assert.deepStrictEqual(out.issues[0].github.files.map((f) => f.date), ['2026-11-20T10:00:00.000Z']);
   const read = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8').replace(/\s+/g, ' ');
   for (const f of ['entry.schema.json', 'schema.json']) {
     const text = read(f);
     assert.ok(!/newest commit before firstSeen/.test(text), `${f}: not "before" alone`);
-    assert.ok(/newest commit at or before firstSeen/.test(text), `${f}: "at or before"`);
-    assert.ok(!/in the year before firstSeen/.test(text) && /in the year up to firstSeen/.test(text), `${f}: noHistory "up to"`);
+    assert.ok(/newest commit on the default branch at or before firstSeen/.test(text), `${f}: "at or before"`);
+    assert.ok(!/in the year before firstSeen/.test(text) && /changed on the repository's default branch in the year up to firstSeen/.test(text), `${f}: noHistory "up to", on the default branch`);
   }
   for (const f of ['README.md', 'api.json']) {
     const text = read(f);
     assert.ok(!/newest commit in the year before the issue was first seen/.test(text), `${f}: not "the year before"`);
-    assert.ok(/the newest commit in the year up to when the issue was first seen/.test(text), `${f}: "up to when"`);
+    assert.ok(/the newest commit on the default branch in the year up to when the issue was first seen/.test(text), `${f}: "up to when"`);
+  }
+});
+
+// ch-step-redact cuts a line longer than 500 characters, and the step that writes refuses a draft it changes
+const LINE_MAX = 500;
+const pathOf = (n, c = 'p') => `src/${`${c.repeat(9)}/`.repeat(60)}`.slice(0, n - 4).replace(/\/$/, c) + '/a.js'.slice(1);
+const commitLines = (out) => body(out).filter((l) => l.startsWith('The last commit on the default branch'));
+const oneFile = (file, by, date) => one({state: 'ok', ...fromSetting(), files: [commit(file, date, by)]}, {frames: [frame(file)]});
+
+test('a commit line that names its file is at most 500 characters: the longest path is named, one character more is not', () => {
+  for (const [by, date, when] of [['jdoe', '2026-11-18T00:00:00Z', '2 days before'], [null, '2026-11-20T01:00:00Z', 'the same day'],
+    [`${'j'.repeat(39)}[bot]`, '2025-11-20T10:00:00Z', '365 days before']]) {
+    const room = LINE_MAX - commitLines(oneFile('src/a.js', by, date))[0].length + 'src/a.js'.length;
+    for (const c of ['p', 'é', '文']) {
+      const fits = oneFile(pathOf(room, c), by, date);
+      assert.strictEqual(commitLines(fits)[0].length, LINE_MAX);
+      assert.ok(commitLines(fits)[0].includes(`\`${pathOf(room, c)}\``), 'named');
+      assert.strictEqual(fits.issues[0].github.files[0].named, true);
+      const over = oneFile(pathOf(room + 1, c), by, date);
+      assert.deepStrictEqual(commitLines(over), [unnamedLine('aaaaaaa', date.slice(0, 10), when, by)]);
+      assert.strictEqual(over.issues[0].github.files[0].named, false, 'the entry says its line does not name the file');
+    }
+  }
+});
+
+test('the form without a name always fits: the longest login and the most days', () => {
+  const line = commitLines(oneFile(pathOf(512), `${'j'.repeat(39)}[bot]`, '2025-11-20T10:00:00Z'))[0];
+  assert.ok(line.includes("whose name can't be given here") && line.length <= LINE_MAX, `${line.length}`);
+});
+
+test('draftOf gives the same draft for a path too long to name, and refuses an entry that says its line names it', () => {
+  const out = oneFile(pathOf(480), 'jdoe', '2026-11-18T00:00:00Z');
+  const {draft, ...entry} = out.issues[0];
+  const at = {org: 'acme-example', window: out.window};
+  assert.deepStrictEqual(draftOf(entry, at), draft);
+  assert.strictEqual(draftOf({...entry, github: {...entry.github, files: [{...entry.github.files[0], named: true}]}}, at), null);
+});
+
+const frameLine = (f) => {
+  const out = one({state: 'off'}, {frames: [f]});
+  const lines = body(out);
+  const {draft, ...entry} = out.issues[0];
+  assert.deepStrictEqual(draftOf(entry, {org: 'acme-example', window: out.window}), draft, 'draftOf gives the same draft');
+  assert.deepStrictEqual([lines[lines.indexOf('In-app frames:') + 1], lines[lines.indexOf('In-app frames:') + 3]], ['```', '```'], 'one line in the code block');
+  assert.strictEqual(entry.frames[0].file, f.file, 'the entry keeps the whole path');
+  return lines[lines.indexOf('In-app frames:') + 2];
+};
+
+test('a frame\'s line is at most 500 characters: one that would be longer leaves the function out', () => {
+  const fn = 'f'.repeat(200);
+  const room = LINE_MAX - ` in ${fn}`.length - ':12345'.length;
+  assert.strictEqual(frameLine({file: pathOf(room), function: fn, line: 12345}), `${pathOf(room)}:12345 in ${fn}`);
+  assert.strictEqual(frameLine({file: pathOf(room + 1), function: fn, line: 12345}), `${pathOf(room + 1)}:12345`);
+  assert.strictEqual(frameLine({file: pathOf(LINE_MAX - 6), function: fn, line: 12345}), `${pathOf(LINE_MAX - 6)}:12345`, 'the longest path with its line number');
+});
+
+test('a path too long with its line number keeps its whole text, without the number: it is never cut to fit', () => {
+  for (const file of [pathOf(LINE_MAX - 5), pathOf(LINE_MAX), `${'a'.repeat(490)}.js`, `src/${'a'.repeat(490)}.js`, `${'a'.repeat(496)}/`, `${'\u{1f600}'.repeat(248)}x.js`]) {
+    assert.strictEqual(frameLine({file, function: 'retry', line: Number.MAX_SAFE_INTEGER}), file);
+    assert.strictEqual(frameLine({file, function: null, line: null}), file);
+  }
+  assert.strictEqual(frameLine({file: pathOf(LINE_MAX - 5), function: 'retry', line: 12345}), pathOf(LINE_MAX - 5), 'one character too many');
+});
+
+test('a path over 500 characters by itself is cut at its end, between characters', () => {
+  for (const file of [pathOf(501), pathOf(512), pathOf(512, '\u6587'), `b${'\u{1f600}'.repeat(252)}x.js`]) {
+    const l = frameLine({file, function: 'retry', line: 3});
+    assert.ok(l.length <= LINE_MAX && l.length >= LINE_MAX - 2 && l.endsWith('\u2026') && l.isWellFormed(), `${l.length}`);
+    assert.ok(file.startsWith(l.slice(0, -1)), 'the path\'s own start');
   }
 });

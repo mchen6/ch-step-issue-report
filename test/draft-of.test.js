@@ -165,5 +165,5 @@ test('draftOf takes an entry\'s named as the caller gives it: the entry has only
   const told = copy(entry);
   told.github.files[0].named = true;
   const d = draftOf(told, window);
-  assert.ok(d != null && d.body.includes('changed `src/init.py` on'), 'the caller\'s true is taken as given');
+  assert.ok(d != null && d.body.includes('to change `src/init.py`, a file in the stack trace shown, dated '), 'the caller\'s true is taken as given');
 });
