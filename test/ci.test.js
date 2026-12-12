@@ -66,7 +66,7 @@ test('refused: runsFailed missing, not a whole count of at least 1, or on anothe
 });
 
 test('passed, notFound and unread: their lines; notFound says the commit is not among the recent runs, never that no CI ran', () => {
-  assert.deepStrictEqual(ciLines(one(read('passed'))), ["The latest event is from release `aaaaaaa`; no CI job failed on that commit."]);
+  assert.deepStrictEqual(ciLines(one(read('passed'))), [`The latest event is from release \`aaaaaaa\`; no CI job failed on that commit in the last ${CI_RUNS_LISTED} runs of \`acme-example/api\`.`]);
   assert.deepStrictEqual(ciLines(one(read('notFound'))), [`The latest event is from release \`aaaaaaa\`; no CI run for that commit was found among the last ${CI_RUNS_LISTED} runs of \`acme-example/api\`.`]);
   assert.strictEqual(CI_RUNS_LISTED, 100);
   assert.deepStrictEqual(ciLines(one(read('unread'))), ["The latest event is from release `aaaaaaa`; CI on that commit couldn't be checked."]);
@@ -114,7 +114,7 @@ test('off and noRepo only with the GitHub part\'s own; a read state only with a 
   assert.ok(refused(one(read('passed'), {state: 'noRepo', why: 'unset'})), 'github noRepo, ci read');
   assert.ok(refused(one(read('passed', {repo: 'acme-example/web'}))), 'another repository than the GitHub part\'s');
   // the GitHub part with no repository of its own to compare: noFiles
-  assert.deepStrictEqual(ciLines(one(read('passed'), {state: 'noFiles'}, {frames: []})), ["The latest event is from release `aaaaaaa`; no CI job failed on that commit."]);
+  assert.deepStrictEqual(ciLines(one(read('passed'), {state: 'noFiles'}, {frames: []})), [`The latest event is from release \`aaaaaaa\`; no CI job failed on that commit in the last ${CI_RUNS_LISTED} runs of \`acme-example/api\`.`]);
   assert.ok(refused(one(read('passed', {repo: 'not a repo'}), {state: 'noFiles'}, {frames: []})), 'a repository outside the grammar');
 });
 
@@ -140,7 +140,7 @@ test('refused: a CI part missing, an unknown state, a key too many or too few, a
 test('a commit is exactly 40 hex, the release\'s name: the first 7 are shown', () => {
   const C = `abc1234${'d'.repeat(33)}`;
   const at = (state, more = {}) => ciLines(one(read(state, {commit: C, ...more})));
-  assert.deepStrictEqual(at('passed'), ['The latest event is from release `abc1234`; no CI job failed on that commit.']);
+  assert.deepStrictEqual(at('passed'), [`The latest event is from release \`abc1234\`; no CI job failed on that commit in the last ${CI_RUNS_LISTED} runs of \`acme-example/api\`.`]);
   assert.deepStrictEqual(ciLines(one(failed(['build'], 0, {commit: C}))), ['The latest event is from release `abc1234`; CI on that commit failed: `build`.']);
   assert.deepStrictEqual(at('notFound'), [`The latest event is from release \`abc1234\`; no CI run for that commit was found among the last ${CI_RUNS_LISTED} runs of \`acme-example/api\`.`]);
   assert.deepStrictEqual(at('notInRepo'), ['The latest event is from release `abc1234`; it isn\'t a commit of `acme-example/api`.']);
@@ -239,4 +239,10 @@ test('every CI state is named in each description of the ci part (schema.json\'s
   for (const f of ['schema.json', 'entry.schema.json']) walk(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8')));
   assert.ok(found.length >= 3, `descriptions found: ${found.length}`);
   for (const d of found) for (const s of STATES) assert.ok(new RegExp(`\\b${s}\\b`).test(d), `${s} missing in: ${d.slice(0, 60)}`);
+  // (passed is said of the runs read: the 100 most recent listed, never of every run the commit ever had)
+  const long = found.filter((d) => /passed \(/.test(d));
+  assert.ok(long.length >= 2, `descriptions defining passed: ${long.length}`);
+  for (const d of long) assert.ok(d.includes('passed (every run for it among the 100 most recent runs listed finished, none with a failed job)'), d.slice(0, 60));
+  const readme = require('fs').readFileSync(require('path').join(__dirname, '..', 'README.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes('that no CI job failed in the repository\'s last 100 runs, once every run for the commit among them has finished'));
 });

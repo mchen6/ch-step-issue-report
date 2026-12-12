@@ -40,12 +40,12 @@ no state, and it writes nothing anywhere.
   `running` or `passed`). A new issue's draft says one of these: which jobs failed (the first 3, and how many more, from
   the newest 5 failed runs, with the number of failed runs when there are more than 5), or that a run failed and no
   failed job could be named; that a run was cancelled or did not finish without still running, so there is no clear
-  result; that no CI job failed, once every run for the commit has finished; that no run for the commit is among the
-  repository's 100 most recent runs (of every workflow and branch); that the commit isn't one of the repository's; or
-  that CI couldn't be checked. It says nothing about CI while a run is still running, when no commit is known for the
-  release, when the release isn't named by a full commit sha, or when the CI check is off or no repository is known. A
-  job's name is the user's own workflow text, made plain. A CI part it can't read puts the issue in
-  `coverage.notChecked`, never "nothing failed".
+  result; that no CI job failed in the repository's last 100 runs, once every run for the commit among them has
+  finished; that no run for the commit is among the repository's 100 most recent runs (of every workflow and branch);
+  that the commit isn't one of the repository's; or that CI couldn't be checked. It says nothing about CI while a run is
+  still running, when no commit is known for the release, when the release isn't named by a full commit sha, or when the
+  CI check is off or no repository is known. A job's name is the user's own workflow text, made plain. A CI part it
+  can't read puts the issue in `coverage.notChecked`, never "nothing failed".
 - **Drafts, not writes.** Each entry carries a draft: a comment for the matched Linear issue when it is open,
   else a new issue with Sentry's title quoted. Drafts give the window's dates, since they are read in Linear.
   The person copies a draft; nothing is posted.
