@@ -10,7 +10,7 @@ const FIRST = '2026-11-20T10:00:00Z';
 const SHA = (c) => c.repeat(40);
 const frame = (file) => ({file, function: null, line: null});
 // (the CI part that goes with a GitHub part: off and noRepo as the GitHub part's, else no release commit known)
-const ciFor = (g) => (g != null && (g.state === 'off' || g.state === 'noRepo') ? {state: g.state} : {state: 'noCommit'});
+const ciFor = (g) => (g != null && (g.state === 'off' || g.state === 'notAllowed' || g.state === 'noRepo') ? {state: g.state} : {state: 'noCommit'});
 const issue = (github, extra = {}) => ({shortId: 'APP-1F', title: 'TypeError: x is undefined', culprit: null, level: 'error', count: 12, users: 3,
   firstSeen: FIRST, lastSeen: '2026-11-29T09:00:00Z', frames: [frame('src/a.js'), frame('src/b.js'), frame('src/a.js'), frame('src/c.js'), frame('src/d.js')],
   assignedTo: null, linear: {match: null, possibleMatch: null}, github, ci: ciFor(github), ...extra});
@@ -219,6 +219,51 @@ test('off and an unreadable setting are the whole run\'s: mixed with any other s
     assert.strictEqual(run([issue(s), issue(s, {shortId: 'APP-2A', frames: []})]).issues.length, 2, `${s.state} on every issue, one with no file`);
   }
   assert.strictEqual(run([issue({state: 'noRepo', why: 'unset'}), issue(ok, {shortId: 'APP-2A'})]).issues.length, 2, 'per-issue states mix freely');
+});
+
+const NOT_ALLOWED_LINE = 'No commit was checked: no GitHub key is allowed for this run\'s calls (countinghouse\'s log says why).';
+const NOT_ALLOWED_RUN = 'No commit was checked in this run: no GitHub key is allowed for these calls (none is set up for them, or the one set up is '
+  + 'for something else); countinghouse\'s log, from when the module loaded, says which.';
+
+test('notAllowed: its line on each entry, and its line once in the summary however many entries; nothing says a file was looked up', () => {
+  const out = run([issue({state: 'notAllowed'}), issue({state: 'notAllowed'}, {shortId: 'APP-2A', frames: []})]);
+  assert.strictEqual(out.summary, `2 Sentry issues in the window, most frequent first: 2 with none (an issue drafted). ${NOT_ALLOWED_RUN}`);
+  for (const e of out.issues) {
+    const lines = e.draft.body.split('\n');
+    assert.strictEqual(lines.filter((l) => l === NOT_ALLOWED_LINE).length, 1, e.draft.body);
+    assert.ok(!lines.some((l) => l.startsWith('No commit could be checked') || /looked up|Repository:/.test(l)), e.draft.body);
+  }
+  // no key at all keeps its own line, in the summary only
+  const off = run([issue({state: 'off'})]);
+  assert.ok(off.summary.endsWith('No commit was checked in this run (no GitHub token).') && !off.summary.includes('allowed'));
+  assert.ok(!off.issues[0].draft.body.includes('No commit'));
+  // with no repository set, neither run line
+  const unset = run([issue({state: 'noRepo', why: 'unset'})]);
+  assert.ok(!unset.summary.includes('No commit was checked'), unset.summary);
+});
+
+test('notAllowed: draftOf gives assemble\'s draft, the entry matches entry.schema.json, and it is the whole run\'s: mixed with any other state, the run is refused', () => {
+  const Ajv2020 = require('ajv/dist/2020');
+  const validate = new Ajv2020({strict: true, allErrors: true}).compile(require('../entry.schema.json'));
+  const out = one({state: 'notAllowed'});
+  const {draft, ...entry} = out.issues[0];
+  assert.deepStrictEqual(draftOf(entry, {org: 'acme-example', window: out.window}), draft);
+  assert.ok(validate(entry), JSON.stringify(validate.errors));
+  assert.ok(!validate({...entry, github: {state: 'notAllowed', repo: 'acme-example/api'}}), 'notAllowed carries no repository');
+  const step = require('../schema.json').issueReportService.assemble;
+  const input = {org: 'acme-example', window: WINDOW, issues: [issue({state: 'notAllowed'})], coverage: {issuesListed: 1, calls: 1, deadlineHit: false, notChecked: []}};
+  const loose = new Ajv2020({strict: false});
+  assert.ok(loose.validate(step.input, input) && loose.validate(step.output, assemble(input).output), JSON.stringify(loose.errors));
+  assert.ok(/\bnotAllowed\b/.test(step.input.properties.issues.items.properties.github.description), 'the input says the state exists');
+  const MIX = 'github says no key is allowed for some issues and not others';
+  const d = '2026-11-15T00:00:00Z';
+  const ok = {state: 'ok', ...fromSetting(), files: [commit('src/a.js', d)]};
+  for (const [a, b] of [[{state: 'notAllowed'}, ok], [ok, {state: 'notAllowed'}], [{state: 'notAllowed'}, {state: 'off'}], [{state: 'notAllowed'}, {state: 'noRepo', why: 'unset'}]]) {
+    const r = assemble({org: 'acme-example', window: WINDOW, issues: [issue(a), issue(b, {shortId: 'APP-2A'})],
+      coverage: {issuesListed: 2, calls: 1, deadlineHit: false, notChecked: []}});
+    assert.ok(r.problem === MIX || r.problem === 'github is off for some issues and not others', `${a.state} with ${b.state}: ${r.problem}`);
+    assert.ok(r.output === undefined, `${a.state} with ${b.state}`);
+  }
 });
 
 test('draftOf reads the GitHub state once: a getter that changes it is refused', () => {

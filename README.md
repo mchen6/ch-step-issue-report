@@ -25,18 +25,20 @@ no state, and it writes nothing anywhere.
 - **People by a one-word name only.** A person is named only by a one-word name, such as a login (no spaces, '@' or ':');
   anything else is dropped unless the caller passes `showNames: true`.
 - **The likely commits, as the caller read them.** Each issue comes with what the caller read on GitHub (`github`:
-  `off`, `noRepo`, `noFiles`, `unread`, `noHistory` or `ok`). A new issue's draft names, for each of the first 3 files
+  `off`, `notAllowed`, `noRepo`, `noFiles`, `unread`, `noHistory` or `ok`). A new issue's draft names, for each of the first 3 files
   in the stack trace it shows, the newest commit in the year up to when the issue was first seen, with its author only
   when the repository came from the user's setting. A file is named only as the frame gives it: a file whose name the
   cleaning changed (such as `__init__.py`) is "a file in the stack trace shown". A lookup on GitHub that fails, or isn't
-  answered in time, gives "No commit could be checked", never a partial list. No GitHub token, or a repository
-  setting that couldn't be read, is said once, in the summary. Each value is checked against the entry: a GitHub part it can't read puts the issue in
+  answered in time, gives "No commit could be checked", never a partial list. A GitHub token that is allowed but
+  not set (`off`), or a repository setting that couldn't be read, is said once, in the summary. When no GitHub key is
+  allowed for the run's calls (`notAllowed`: none is set up for them, or the one set up is for something else) and no
+  commit was read, that has its own line in the summary and on each issue, never the no-token line. Each value is checked against the entry: a GitHub part it can't read puts the issue in
   `coverage.notChecked`, never "no commits". The caller asks for the files `commitFiles(frames)` gives, each by
-  its `sourcePath`, from `yearBefore(firstSeen)` on (all three exported by `lib/issue-report.js`). No token, or an unreadable setting, is the whole
-  run's: given for some issues and not others, the run is refused.
+  its `sourcePath`, from `yearBefore(firstSeen)` on (all three exported by `lib/issue-report.js`). No token, no key allowed, or an unreadable setting,
+  is the whole run's: given for some issues and not others, the run is refused.
 - **CI on the commit a release is named after, as the caller read it.** When the release of an issue's latest event is
   named by a full 40-character commit sha, each issue also comes with what the caller read about CI on that commit, in
-  the same repository (`ci`: `off`, `noRepo`, `noCommit`, `unread`, `notFound`, `notInRepo`, `failed`, `unclear`,
+  the same repository (`ci`: `off`, `notAllowed`, `noRepo`, `noCommit`, `unread`, `notFound`, `notInRepo`, `failed`, `unclear`,
   `running` or `passed`). A new issue's draft says one of these: which jobs failed (the first 3, and how many more, from
   the newest 5 failed runs, with the number of failed runs when there are more than 5), or that a run failed and no
   failed job could be named; that a run was cancelled or did not finish without still running, so there is no clear
