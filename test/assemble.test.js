@@ -8,16 +8,18 @@ const handler = require('../handlers/issueReportService/assemble');
 const assemble = (input) => handler(input, ctx);
 const {assemble: assembleLib} = require('../lib/issue-report');
 // one issue as ch-access-sentry's recentIssues answers it (its fields, its link included)
+// (the CI part that goes with a GitHub part: off and noRepo as the GitHub part's, else no release commit known)
+const ciFor = (g) => (g != null && (g.state === 'off' || g.state === 'noRepo') ? {state: g.state} : {state: 'noCommit'});
 const issue = (extra = {}) => ({shortId: 'APP-1F', link: 'https://acme-example.sentry.io/issues/APP-1F', title: 'TypeError: x is undefined', culprit: 'src/app.js in run', level: 'error',
   count: 12, users: 3, firstSeen: '2026-11-20T10:00:00Z', lastSeen: '2026-11-29T09:00:00Z',
-  frames: [{file: 'src/app.js', function: 'run', line: 42}], assignedTo: 'team-web', linear: {match: null, possibleMatch: null}, github: {state: 'off'}, ...extra});
+  frames: [{file: 'src/app.js', function: 'run', line: 42}], assignedTo: 'team-web', linear: {match: null, possibleMatch: null}, github: {state: 'off'}, ci: ciFor(extra.github !== undefined ? extra.github : {state: 'off'}), ...extra});
 const WINDOW = {from: '2026-11-23T00:00:00Z', to: '2026-11-30T00:00:00Z'};
 const run = (input) => assemble({org: 'acme-example', window: WINDOW, coverage: {issuesListed: 1, calls: 4, deadlineHit: false, notChecked: []}, ...input});
 
 test("only the allowlisted fields leave; the issue is keyed by its short id; the link is rebuilt from the org and the short id, no slash", async () => {
   const {output} = await run({issues: [issue({extraField: 'x', id: '4521', link: 'https://evil.example.invalid/', suspectCommit: {sha: 'a'.repeat(40), author: 'x', message: 'never passed on'}})]});
   const e = output.issues[0];
-  assert.deepStrictEqual(Object.keys(e), ['shortId', 'title', 'culprit', 'level', 'count', 'users', 'firstSeen', 'lastSeen', 'link', 'frames', 'owner', 'linear', 'github', 'draft']);
+  assert.deepStrictEqual(Object.keys(e), ['shortId', 'title', 'culprit', 'level', 'count', 'users', 'firstSeen', 'lastSeen', 'link', 'frames', 'owner', 'linear', 'github', 'ci', 'draft']);
   assert.strictEqual(e.shortId, 'APP-1F');
   assert.strictEqual(e.link, 'https://acme-example.sentry.io/issues/APP-1F');
   assert.ok(!JSON.stringify(output).includes('never passed on'), 'nothing outside the allowlist leaves');

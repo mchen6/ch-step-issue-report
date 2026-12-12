@@ -10,9 +10,11 @@ const draftOf = (entry, window, more = {}) => draftOfRun(entry, {org: 'acme-exam
 // draftOf(entry, {org, window, showNames}): the draft of an entry as assemble makes it for that run (the entry without
 // its draft), or null for anything assemble would not have made. It never throws.
 const WINDOW = {from: '2026-11-23T00:00:00Z', to: '2026-11-30T00:00:00Z'};
+// (the CI part that goes with a GitHub part: off and noRepo as the GitHub part's, else no release commit known)
+const ciFor = (g) => (g != null && (g.state === 'off' || g.state === 'noRepo') ? {state: g.state} : {state: 'noCommit'});
 const issue = (extra = {}) => ({shortId: 'APP-1F', title: 'TypeError: x is undefined', culprit: 'src/app.js in run', level: 'error',
   count: 12, users: 3, firstSeen: '2026-11-20T10:00:00Z', lastSeen: '2026-11-29T09:00:00Z',
-  frames: [{file: 'src/app.js', function: 'run', line: 42}], assignedTo: 'team-web', linear: {match: null, possibleMatch: null}, github: {state: 'off'}, ...extra});
+  frames: [{file: 'src/app.js', function: 'run', line: 42}], assignedTo: 'team-web', linear: {match: null, possibleMatch: null}, github: {state: 'off'}, ci: ciFor(extra.github !== undefined ? extra.github : {state: 'off'}), ...extra});
 const assembled = (issues, extra = {}) => assemble({org: 'acme-example', window: WINDOW, issues,
   coverage: {issuesListed: issues.length, calls: 1, deadlineHit: false, notChecked: []}, ...extra}).output;
 const OPEN = {match: {id: 'ENG-41', title: 'Checkout times out', state: 'In Progress', open: true, linkedBySentry: false}, possibleMatch: null};

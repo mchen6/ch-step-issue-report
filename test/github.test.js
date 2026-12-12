@@ -9,9 +9,11 @@ const WINDOW = {from: '2026-11-23T00:00:00Z', to: '2026-11-30T00:00:00Z'};
 const FIRST = '2026-11-20T10:00:00Z';
 const SHA = (c) => c.repeat(40);
 const frame = (file) => ({file, function: null, line: null});
+// (the CI part that goes with a GitHub part: off and noRepo as the GitHub part's, else no release commit known)
+const ciFor = (g) => (g != null && (g.state === 'off' || g.state === 'noRepo') ? {state: g.state} : {state: 'noCommit'});
 const issue = (github, extra = {}) => ({shortId: 'APP-1F', title: 'TypeError: x is undefined', culprit: null, level: 'error', count: 12, users: 3,
   firstSeen: FIRST, lastSeen: '2026-11-29T09:00:00Z', frames: [frame('src/a.js'), frame('src/b.js'), frame('src/a.js'), frame('src/c.js'), frame('src/d.js')],
-  assignedTo: null, linear: {match: null, possibleMatch: null}, github, ...extra});
+  assignedTo: null, linear: {match: null, possibleMatch: null}, github, ci: ciFor(github), ...extra});
 const run = (issues) => assemble({org: 'acme-example', window: WINDOW, issues,
   coverage: {issuesListed: issues.length, calls: 1, deadlineHit: false, notChecked: []}}).output;
 const one = (github, extra) => run([issue(github, extra)]);
