@@ -17,7 +17,7 @@ const WINDOW = {from: '2026-11-23T00:00:00Z', to: '2026-11-30T00:00:00Z'};
 const run = (input) => assemble({org: 'acme-example', window: WINDOW, coverage: {issuesListed: 1, calls: 4, deadlineHit: false, notChecked: []}, ...input});
 
 test("only the allowlisted fields leave; the issue is keyed by its short id; the link is rebuilt from the org and the short id, no slash", async () => {
-  const {output} = await run({issues: [issue({extraField: 'x', id: '4521', link: 'https://evil.example.invalid/', suspectCommit: {sha: 'a'.repeat(40), author: 'x', message: 'never passed on'}})]});
+  const {output} = await run({issues: [issue({extraField: 'x', id: '4521', link: 'https://evil.example.invalid/', otherCommit: {sha: 'a'.repeat(40), author: 'x', message: 'never passed on'}})]});
   const e = output.issues[0];
   assert.deepStrictEqual(Object.keys(e), ['shortId', 'title', 'culprit', 'level', 'count', 'users', 'firstSeen', 'lastSeen', 'link', 'frames', 'owner', 'linear', 'github', 'ci', 'draft']);
   assert.strictEqual(e.shortId, 'APP-1F');

@@ -24,11 +24,12 @@ no state, and it writes nothing anywhere.
   assembled. Only input for the whole run (the org, the window, the list itself, and the read's coverage, whether it was cut short included) is refused.
 - **People by a one-word name only.** A person is named only by a one-word name, such as a login (no spaces, '@' or ':');
   anything else is dropped unless the caller passes `showNames: true`.
-- **The likely commits, as the caller read them.** Each issue comes with what the caller read on GitHub (`github`:
+- **The last commits to the stack trace's files, as the caller read them.** Each issue comes with what the caller read on GitHub (`github`:
   `off`, `notAllowed`, `noRepo`, `noFiles`, `unread`, `noHistory` or `ok`). A new issue's draft names, for each of the first 3 files
-  in the stack trace it shows, the newest commit in the year up to when the issue was first seen, with its author only
+  in the stack trace it shows, the newest commit on the default branch in the year up to when the issue was first seen, with its author only
   when the repository came from the user's setting. A file is named only as the frame gives it: a file whose name the
-  cleaning changed (such as `__init__.py`) is "a file in the stack trace shown". A lookup on GitHub that fails, or isn't
+  cleaning changed (such as `__init__.py`), or whose line would be longer than 500 characters, is "a file in the stack
+  trace shown whose name can't be given here". A lookup on GitHub that fails, or isn't
   answered in time, gives "No commit could be checked", never a partial list. A GitHub token that is allowed but
   not set (`off`), or a repository setting that couldn't be read, is said once, in the summary. When no GitHub key is
   allowed for the run's calls (`notAllowed`: none is set up for them, or the one set up is for something else) and no
