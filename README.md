@@ -3,7 +3,7 @@
 countinghouse step module: the Sentry-to-Linear answer assembled, one entry per Sentry issue, with a draft for the person to copy into Linear.
 
 **Status: preview.** Runs on [countinghouse](https://github.com/mchen6/countinghouse)
-8.0 or later (unreleased). A step module of the countinghouse client packs: a `part`, loaded by a scenario and never listed to the model on its own.
+8.0 or later. A step module of the countinghouse client packs: a `part`, loaded by a scenario and never listed to the model on its own.
 
 Part of the countinghouse client packs. Each package has its own repository; the family's design, plan and acceptance
 tests are in [ch-packs](https://github.com/mchen6/ch-packs) (public).
