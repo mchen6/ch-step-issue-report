@@ -5,20 +5,21 @@ countinghouse step module: the Sentry-to-Linear answer assembled, one entry per 
 **Status: preview.** Runs on [countinghouse](https://github.com/mchen6/countinghouse)
 8.0 or later. A step module of the countinghouse client packs: a `part`, loaded by a scenario and never listed to the model on its own.
 
-Part of the countinghouse client packs. Each package has its own repository; the family's design, plan and acceptance
-tests are in [ch-packs](https://github.com/mchen6/ch-packs) (public).
+Part of the countinghouse client packs. Each package has its own repository. The family's design and plan are in
+[ch-packs](https://github.com/mchen6/ch-packs) (public); the end-to-end acceptance test, which installs the pack and calls its tool, is
+in [ch-local](https://github.com/mchen6/ch-local) and is run before a release.
 
 ## What it does
 
 `issueReportService.assemble` takes the window the pack read and what it read about at most 10 Sentry issues
-in it, and returns `{summary, window, issues, coverage}`, most frequent first. A pure function of its input: no disk, no network,
-no state, and it writes nothing anywhere.
+in it, and returns `{summary, window, issues, coverage}`, most frequent first. A pure function of its input: no state. Its code
+opens no file and no connection.
 
 - **Only listed fields leave.** Each entry is built from a fixed list of fields; anything else Sentry sent
   (commit messages, tags, event bodies) is dropped.
 - **Sentry's text is data.** Anyone holding a browser project's public DSN can send events, and an issue's
   title is its exception message. Titles, culprits and frames are made plain (invisible characters, links,
-  images, HTML tags, backticks and @mentions taken out) and cut.
+  images, HTML tags, comments and other markup in `<...>`, backticks and @mentions taken out) and cut.
 - **Links are built from ids.** An issue's link is `https://<org>.sentry.io/issues/<short id>`, never a URL Sentry sent.
 - **One issue at a time.** An issue it can't read is listed in `coverage.notChecked` with a fixed reason, and the others are
   assembled. Only input for the whole run (the org, the window, the list itself, and the read's coverage, whether it was cut short included) is refused.
@@ -50,7 +51,7 @@ no state, and it writes nothing anywhere.
   CI check is off or no repository is known. A job's name is the user's own workflow text, made plain. A CI part it
   can't read puts the issue in `coverage.notChecked`, never "nothing failed".
 - **Drafts, not writes.** Each entry carries a draft: a comment for the matched Linear issue when it is open,
-  else a new issue with Sentry's title quoted. Drafts give the window's dates, since they are read in Linear.
+  else a new issue with Sentry's title in a code block. Drafts give the window's dates, since they are read in Linear.
   The person copies a draft; nothing is posted.
 - **The entry's contract ships.** `entry.schema.json`, the shape of one entry, is in the package; a module that passes
   entries on keeps a byte-equal copy and pins its sha256.

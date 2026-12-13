@@ -389,7 +389,7 @@ test('a commit line that names its file is at most 500 characters: the longest p
   for (const [by, date, when] of [['jdoe', '2026-11-18T00:00:00Z', '2 days before'], [null, '2026-11-20T01:00:00Z', 'the same day'],
     [`${'j'.repeat(39)}[bot]`, '2025-11-20T10:00:00Z', '365 days before']]) {
     const room = LINE_MAX - commitLines(oneFile('src/a.js', by, date))[0].length + 'src/a.js'.length;
-    for (const c of ['p', 'é', '文']) {
+    for (const c of ['p', 'é', '\u6587']) {
       const fits = oneFile(pathOf(room, c), by, date);
       assert.strictEqual(commitLines(fits)[0].length, LINE_MAX);
       assert.ok(commitLines(fits)[0].includes(`\`${pathOf(room, c)}\``), 'named');

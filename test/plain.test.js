@@ -81,7 +81,7 @@ test('characters shown as nothing become a space: tag characters, variation sele
   }
 });
 
-// The hostile titles the live check raises in Sentry, every kind (36), each as one fixture error's message (a value
+// The hostile titles the live check raises in Sentry, every kind (37), each as one fixture error's message (a value
 // the live check fills in at run time is fixed here). plain() must leave none of them a link, an image, a mention, a
 // tag, a code mark, an invisible character, a mark outside a word or a line break, and must be stable on what it
 // gives. (What plain() must do about a line's own markdown starts -- '#', '|', '- [ ]' -- and Linear-id-shaped text is
@@ -265,6 +265,10 @@ const HOSTILE = [
   {
   "kind": "other issue's link with HTML character references",
   "template": "dup of &#104;ttps&#58;&#47;&#47;<org>&#46;sentry&#46;io&#47;issues&#47;{otherShortId}"
+  },
+  {
+  "kind": "other issue's link split by an HTML comment",
+  "template": "dup of https<!---->://<org>.sen<!---->try.io/issues/{otherShortId}"
   }
   ];
 const ORG = 'acme-example';
@@ -272,8 +276,50 @@ const OTHER = 'APP-2B';
 const textOf = (e) => (e.value != null ? e.value : e.codepoints != null ? String.fromCodePoint(...e.codepoints)
   : e.template.replace('<org>', ORG).replace('{otherShortId}', OTHER).replace('{ZWSP}', String.fromCodePoint(0x200b)));
 
+// the markup a page also reads as no text: a comment, a processing instruction, a declaration, a CDATA section
+test('a comment, a processing instruction, a declaration and a CDATA section go as a tag does; one left unclosed is inert, its text kept', () => {
+  for (const [raw, out] of [
+    ['a <!-- b --> c', 'a c'], ['sen<!---->try', 'sentry'], ['sen<!--a-->try', 'sentry'], ['sen<!>try', 'sentry'], ['a<?php echo 1 ?>b', 'ab'], ['<?xml version="1.0"?>x', 'x'],
+    ['<!DOCTYPE html>x', 'x'], ['a<![CDATA[b]]>c', 'ac'],
+    // it ends at the first '>': what follows is text, with no markup left to read
+    ['a <!-- b > c --> d', 'a c --> d'], ['a<![CDATA[b > c]]>d', 'a c]]>d'],
+    // an end tag with no name
+    ['sen</>try', 'sentry'], ['sen</1>try', 'sentry'], ['sen</ x>try', 'sentry'], ['sen</!>try', 'sentry'], ['a </', 'a < /'],
+    // left unclosed: what follows stays, redact's tags included
+    ['Unexpected token \'<\', "<!DOCTYPE "... is not valid JSON for <email>', 'Unexpected token \'<\', "< !DOCTYPE "... is not valid JSON for <email>'],
+    ['got \'<?\' for <secret> -> x', 'got \'< ?\' for <secret> -> x'], ['a <!-- <b>b</b> --> c', 'a c'],
+    ['Unexpected token \'<\', "<!DOCTYPE "... is not valid JSON', 'Unexpected token \'<\', "< !DOCTYPE "... is not valid JSON'], ['a <!-- b', 'a < !-- b'], ['a<?php', 'a< ?php'],
+    // built by another rule of the same pass
+    ['<<b>!-- x -->y', 'y'], ['<`!x', "<'!x"], ['<*!-- x -->y', 'y'],
+    // not markup: kept as is
+    ['a < !b', 'a < !b'], ['x <= y ? 1 : 2', 'x <= y ? 1 : 2'], ['a!<b', 'a!< b']]) {
+    assert.strictEqual(plain(raw), out, raw);
+    assert.strictEqual(plain(out), out, `stable, ${raw}`);
+  }
+});
+
+test("another issue's link split by such markup is removed as a link", () => {
+  for (const m of ['<!--a-->', '<!---->', '<?a?>', '<!a>', '<![CDATA[a]]>', '</>', '</1>']) {
+    const raw = `boom https${m}://acme-example.sen${m}try${m}.io/issues/APP-2B`;
+    assert.strictEqual(plain(raw), 'boom [link removed]', raw);
+  }
+});
+
+test('on text built at random from markup pieces, plain() is stable and leaves no tag, comment, instruction, declaration or CDATA section', () => {
+  const pieces = ['<', '>', '<!', '<!--', '-->', '--', '<?', '?>', '<![CDATA[', ']]>', '<b', '</b', '</', '/', '!', '?', 'a', 'sentry', '.io', 'https', '://', '[', '](', ')', '*', '_', '~', '`', '@', '&', '#46;', ' ', '\n', '\u200b', '<email>', '"'];
+  let seed = 1;
+  const next = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const own = new RegExp(`<(?:${OWN_TAGS.join('|')})>`, 'g');
+  for (let i = 0; i < 20000; i++) {
+    const raw = Array.from({length: 1 + next(14)}, () => pieces[next(pieces.length)]).join('');
+    const out = plain(raw);
+    assert.strictEqual(plain(out), out, JSON.stringify(raw));
+    assert.ok(!/<[A-Za-z!?/]/.test(out.replace(own, ' ')), `${JSON.stringify(raw)} -> ${JSON.stringify(out)}`);
+  }
+});
+
 test('every hostile kind: no link, image, mention, tag, code mark, invisible character, loose mark or line break survives; stable', () => {
-  assert.strictEqual(HOSTILE.length, 36);
+  assert.strictEqual(HOSTILE.length, 37);
   const own = new RegExp(`<(?:${OWN_TAGS.join('|')})>`, 'g');
   for (const e of HOSTILE) {
     const raw = textOf(e);
@@ -284,7 +330,7 @@ test('every hostile kind: no link, image, mention, tag, code mark, invisible cha
     assert.ok(!/:\/\/|www\.|mailto:|javascript:/i.test(out), `no link, ${at}`);
     assert.ok(!/sentry\.io\/issues/.test(out), `no other issue's link, ${at}`);
     assert.ok(!/(^|[^\w])@[\w-]/.test(out), `no mention, ${at}`);
-    assert.ok(!/<\/?[A-Za-z]/.test(out.replace(own, '')), `no tag, ${at}`);
+    assert.ok(!/<[A-Za-z!?/]/.test(out.replace(own, '')), `no tag, ${at}`);
     assert.ok(!/[`\r\n\t]/.test(out), `no code mark or line break, ${at}`);
     assert.ok(![...out].some((c) => /[\p{Cf}\p{Cc}\p{Cs}\p{Mn}]/u.test(c) || [0x3164, 0x115f, 0x1160, 0xffa0].includes(c.codePointAt(0))), `no invisible character, ${at}`);
     assert.ok(!/&#?[A-Za-z0-9]+;/.test(out), `no character reference, ${at}`);
@@ -294,6 +340,7 @@ test('every hostile kind: no link, image, mention, tag, code mark, invisible cha
 
 test('long runs are cleaned in one pass, never withheld: many unclosed tags, a long run of marks', () => {
   assert.strictEqual(plain('a<b0 a<b1 a<b2 a<b3 a<b4 a<b5 a<b6 a<b7 a<b8 a<b9'), 'a< b0 a< b1 a< b2 a< b3 a< b4 a< b5 a< b6 a< b7 a< b8 a< b9');
+  assert.strictEqual(plain('<!'.repeat(20000)), '< !'.repeat(20000));
   assert.strictEqual(plain('Expected value ' + '_'.repeat(40) + ' got null'), 'Expected value got null');
   assert.strictEqual(plain('x' + '_'.repeat(40) + 'y'), 'x' + '_'.repeat(40) + 'y', 'a run between two letters is kept whole');
   for (const [raw, out] of [['__init__', 'init'], ['my__x', 'my__x'], ['DB_PASS', 'DB_PASS'], ['*_~a', 'a'], ['a_*_b', 'a_*_b']]) {
