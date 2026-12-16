@@ -47,9 +47,9 @@ opens no file and no connection.
   result; that no CI job failed in the repository's last 100 runs, once every run for the commit among them has
   finished; that no run for the commit is among the repository's 100 most recent runs (of every workflow and branch);
   that the commit isn't one of the repository's; or that CI couldn't be checked. It says nothing about CI while a run is
-  still running, when no commit is known for the release, when the release isn't named by a full commit sha, or when the
-  CI check is off or no repository is known. A job's name is the user's own workflow text, made plain. A CI part it
-  can't read puts the issue in `coverage.notChecked`, never "nothing failed".
+  still running and none has failed or been cancelled, when no commit is known for the release, when the release isn't
+  named by a full commit sha, or when the CI check is off or no repository is known. A job's name is the user's own
+  workflow text, made plain. A CI part it can't read puts the issue in `coverage.notChecked`, never "nothing failed".
 - **Drafts, not writes.** Each entry carries a draft: a comment for the matched Linear issue when it is open,
   else a new issue with Sentry's title in a code block. Drafts give the window's dates, since they are read in Linear.
   The person copies a draft; nothing is posted.
