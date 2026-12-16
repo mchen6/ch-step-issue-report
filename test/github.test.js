@@ -36,7 +36,7 @@ test('ok: one line a file, with its login only from the setting; the days are wh
   const at = (s) => lines.findIndex((l) => l.startsWith(s));
   const of = (file) => at(`The last commit on the default branch to change \`${file}\``);
   assert.ok(of('src/a.js') < of('src/b.js') && of('src/b.js') < of('src/c.js') && of('src/c.js') < at('Repository:'), 'in file order, then the repository once');
-  assert.ok(at('Repository:') < at('Sentry issue:'), 'before the Sentry link');
+  assert.ok(at('Sentry issue:') === 0 && at('Repository:') > 0, 'the Sentry link first');
   assert.deepStrictEqual(out.issues[0].github.files.map((f) => f.date), ['2026-11-20T00:30:00.000Z', '2026-11-19T23:00:00.000Z', '2026-11-10T08:00:00.500Z'], 'times re-made with milliseconds');
 });
 

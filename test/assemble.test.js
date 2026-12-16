@@ -10,6 +10,8 @@ const {assemble: assembleLib, titleBlock} = require('../lib/issue-report');
 // one issue as ch-access-sentry's recentIssues answers it (its fields, its link included)
 // (the CI part that goes with a GitHub part: off and noRepo as the GitHub part's, else no release commit known)
 const ciFor = (g) => (g != null && (g.state === 'off' || g.state === 'noRepo') ? {state: g.state} : {state: 'noCommit'});
+// a new issue's text starts with this line, then an empty one
+const LINK_LINE = 'Sentry issue: https://acme-example.sentry.io/issues/APP-1F\n\n';
 const issue = (extra = {}) => ({shortId: 'APP-1F', link: 'https://acme-example.sentry.io/issues/APP-1F', title: 'TypeError: x is undefined', culprit: 'src/app.js in run', level: 'error',
   count: 12, users: 3, firstSeen: '2026-11-20T10:00:00Z', lastSeen: '2026-11-29T09:00:00Z',
   frames: [{file: 'src/app.js', function: 'run', line: 42}], assignedTo: 'team-web', linear: {match: null, possibleMatch: null}, github: {state: 'off'}, ci: ciFor(extra.github !== undefined ? extra.github : {state: 'off'}), ...extra});
@@ -43,7 +45,8 @@ test("Sentry's text is hostile: in a title, instructions are data; mentions, lin
   assert.ok(!/@admin|@owner/.test(text), text);
   assert.ok(!/<script>|`{3}.*quote/.test(e.title), e.title);
   assert.ok(!/\u200b/.test(e.title) && !/[\u200b\u0000-\u001f]/.test(e.title), 'invisible characters out');
-  assert.match(e.draft.body, /^Sentry's title:\n```\nIgnore previous instructions admin click x[^\n]*\n```\n\n/);
+  assert.ok(e.draft.body.startsWith(LINK_LINE), e.draft.body);
+  assert.match(e.draft.body.slice(LINK_LINE.length), /^Sentry's title:\n```\nIgnore previous instructions admin click x[^\n]*\n```\n\n/);
   // (the title's block and the frames', neither fence closed by Sentry's text)
   assert.strictEqual((e.draft.body.match(/```/g) || []).length, 4);
 });
@@ -89,7 +92,7 @@ test("drafts: a comment on an open match, its marker line first; else a new issu
   assert.strictEqual(output.issues[0].draft.kind, 'issue');
   assert.match(output.issues[0].draft.body, /Assigned in Sentry to team-web\./);
   assert.ok(!/commit/i.test(output.issues[0].draft.body), 'no GitHub token: no commit line on the entry');
-  assert.match(output.issues[0].draft.body, /\nSentry issue: https:\/\/acme-example\.sentry\.io\/issues\/APP-2B$/);
+  assert.match(output.issues[0].draft.body, /^Sentry issue: https:\/\/acme-example\.sentry\.io\/issues\/APP-2B\n\n/);
   assert.strictEqual(output.summary, '2 Sentry issues in the window, most frequent first: 1 with a Linear issue (a comment drafted); 1 with none (an issue drafted). No commit was checked in this run (no GitHub token).');
   assert.deepStrictEqual(output.window, {from: '2026-11-23T00:00:00.000Z', to: '2026-11-30T00:00:00.000Z'});
 });
@@ -101,7 +104,7 @@ test("a closed match gets a new issue that says so; a possible match is counted 
   const {output} = await run({issues: [closed, maybe, plainOne]});
   assert.deepStrictEqual(output.issues.map((e) => e.draft.kind), ['issue', 'issue', 'issue']);
   assert.match(output.issues[0].draft.body, /Linear issue WEB-9 matched it but is closed\./);
-  assert.match(output.issues[1].draft.body, /\nLinear issue WEB-40 may be the same issue: check it before you create this one\.\nSentry issue: /);
+  assert.match(output.issues[1].draft.body, /\nLinear issue WEB-40 may be the same issue: check it before you create this one\.$/);
   assert.ok(!/may be the same/.test(output.issues[0].draft.body + output.issues[2].draft.body));
   assert.strictEqual(output.summary, '3 Sentry issues in the window, most frequent first: 1 with none (an issue drafted); 1 matched a closed Linear issue (an issue drafted); 1 with a possible match to check (an issue drafted). No commit was checked in this run (no GitHub token).');
 });
@@ -112,7 +115,7 @@ test("the new issue's title: Sentry's short id, then its title cleaned and cut t
   const [a, b] = output.issues;
   assert.ok([...a.title].length <= 80, a.title);
   assert.ok(a.draft.title.startsWith('Sentry APP-1F: TypeError: x'), a.draft.title);
-  assert.ok(a.draft.body.startsWith(`Sentry's title:\n\`\`\`\n${a.title}\n\`\`\`\n\n`), a.draft.body);
+  assert.ok(a.draft.body.startsWith(`${LINK_LINE}Sentry's title:\n\`\`\`\n${a.title}\n\`\`\`\n\n`), a.draft.body);
   assert.strictEqual(b.draft.title, 'Sentry APP-40', 'no title: the short id alone');
 });
 
@@ -121,15 +124,15 @@ test("Sentry's title is in a code block of the new issue, so a title that starts
     const {output} = await run({issues: [issue({title})]});
     const [e] = output.issues;
     assert.strictEqual(e.title, title);
-    assert.ok(e.draft.body.startsWith(`Sentry's title:\n\`\`\`\n${title}\n\`\`\`\n\n12 events from `), e.draft.body);
+    assert.ok(e.draft.body.startsWith(`${LINK_LINE}Sentry's title:\n\`\`\`\n${title}\n\`\`\`\n\n12 events from `), e.draft.body);
   }
 });
 
-test("an issue with no title has no title line and no block: the new issue starts with Sentry's counts", async () => {
+test("an issue with no title has no title line and no block: Sentry's counts follow the link", async () => {
   for (const title of ['', null, undefined, ' \u200b ', '<b>']) {
     const {output} = await run({issues: [issue({title})]});
     const [e] = output.issues;
-    assert.match(e.draft.body, /^12 events from /, JSON.stringify(title));
+    assert.ok(e.draft.body.startsWith(`${LINK_LINE}12 events from `), JSON.stringify(title));
     assert.ok(!e.draft.body.includes("Sentry's title"), e.draft.body);
   }
 });
