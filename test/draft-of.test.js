@@ -167,3 +167,18 @@ test('draftOf takes an entry\'s named as the caller gives it: the entry has only
   const d = draftOf(told, window);
   assert.ok(d != null && d.body.includes('to change `src/init.py`, a file in the stack trace shown, dated '), 'the caller\'s true is taken as given');
 });
+
+test('a new issue\'s text starts with the line of its Sentry link, whatever follows; a comment still starts with its marker', () => {
+  const line = 'Sentry issue: https://acme-example.sentry.io/issues/APP-1F';
+  const CLOSED = {match: {...OPEN.match, open: false}, possibleMatch: null};
+  for (const extra of [{}, {title: ''}, {title: 'x '.repeat(300)}, {linear: CLOSED}, {linear: {match: null, possibleMatch: 'ENG-9'}}]) {
+    const {draft} = made(extra);
+    assert.strictEqual(draft.kind, 'issue');
+    const lines = draft.body.split('\n');
+    assert.strictEqual(lines[0], line);
+    assert.strictEqual(lines.filter((l) => l.includes('sentry.io')).length, 1, 'once');
+  }
+  const {draft} = made({linear: OPEN});
+  assert.strictEqual(draft.kind, 'comment');
+  assert.match(draft.body, /^Added by countinghouse from Sentry; /);
+});
