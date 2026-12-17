@@ -105,7 +105,7 @@ test('the CI lines come after the GitHub lines and before the Linear line, the S
   const lines = body(one(failed(['build']), noHistory, {linear: {match: null, possibleMatch: 'ENG-7'}}));
   const at = (s) => lines.findIndex((l) => l.startsWith(s));
   assert.ok(at('GitHub found no commit') >= 0 && at('GitHub found no commit') < at('The latest event is from release'), lines.join('\n'));
-  assert.ok(at('The latest event is from release') < at('Linear issue ENG-7'));
+  assert.ok(at('The latest event is from release') < at('This may be the same as Linear issue ENG-7'));
   assert.strictEqual(at('Sentry issue:'), 0);
 });
 

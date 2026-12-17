@@ -121,7 +121,8 @@ test("a closed match gets a new issue that says so; a possible match is counted 
   const {output} = await run({issues: [closed, maybe, plainOne]});
   assert.deepStrictEqual(output.issues.map((e) => e.draft.kind), ['issue', 'issue', 'issue']);
   assert.match(output.issues[0].draft.body, /Linear issue WEB-9 matched it but is closed\./);
-  assert.match(output.issues[1].draft.body, /\nLinear issue WEB-40 may be the same issue: check it before you create this one\.$/);
+  // business's words (12-17): true in the draft and in the issue filed after a person looked
+  assert.match(output.issues[1].draft.body, /\nThis may be the same as Linear issue WEB-40\.$/);
   assert.ok(!/may be the same/.test(output.issues[0].draft.body + output.issues[2].draft.body));
   assert.strictEqual(output.summary, '3 Sentry issues in the window, most frequent first: 1 with none (an issue drafted); 1 matched a closed Linear issue (an issue drafted); 1 with a possible match to check (an issue drafted). No commit was checked in this run (no GitHub token).');
 });
