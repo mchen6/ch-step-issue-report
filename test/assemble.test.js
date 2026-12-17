@@ -88,13 +88,30 @@ test("drafts: a comment on an open match, its marker line first; else a new issu
   assert.deepStrictEqual(output.issues.map((e) => e.shortId), ['APP-2B', 'APP-1F'], 'most frequent first');
   assert.deepStrictEqual([output.issues[1].draft.kind, output.issues[1].draft.on], ['comment', 'WEB-12']);
   assert.strictEqual(output.issues[1].draft.body, 'Added by countinghouse from Sentry; events through 2026-11-29\n'
-    + "New events of APP-1F: 12 events from 2026-11-23 to 2026-11-30, 3 users affected (Sentry's counts); last seen 2026-11-29.\nSentry issue: https://acme-example.sentry.io/issues/APP-1F");
+    + 'Sentry counts 12 events of APP-1F from 2026-11-23 to 2026-11-30, 3 users affected; last seen 2026-11-29. This period can overlap the one in an earlier comment.\n'
+    + 'Sentry issue: https://acme-example.sentry.io/issues/APP-1F');
   assert.strictEqual(output.issues[0].draft.kind, 'issue');
   assert.match(output.issues[0].draft.body, /Assigned in Sentry to team-web\./);
   assert.ok(!/commit/i.test(output.issues[0].draft.body), 'no GitHub token: no commit line on the entry');
   assert.match(output.issues[0].draft.body, /^Sentry issue: https:\/\/acme-example\.sentry\.io\/issues\/APP-2B\n\n/);
   assert.strictEqual(output.summary, '2 Sentry issues in the window, most frequent first: 1 with a Linear issue (a comment drafted); 1 with none (an issue drafted). No commit was checked in this run (no GitHub token).');
   assert.deepStrictEqual(output.window, {from: '2026-11-23T00:00:00.000Z', to: '2026-11-30T00:00:00.000Z'});
+});
+
+// A comment's counts are Sentry's over the whole window, and a comment comes at most once in 23 hours: the window can
+// hold events an earlier comment counted, so the line says the period and never calls the events new.
+test("a comment's counts: Sentry's for the period, 1 event and 1 user in the singular, never \"new\", and the period may overlap an earlier comment's", async () => {
+  const open = {match: {id: 'WEB-12', title: 'App crash', state: 'In Progress', open: true, linkedBySentry: true}, possibleMatch: null};
+  const line = async (extra) => (await run({issues: [issue({linear: open, ...extra})]})).output.issues[0].draft.body.split('\n')[1];
+  assert.strictEqual(await line({count: 1, users: 1}),
+    'Sentry counts 1 event of APP-1F from 2026-11-23 to 2026-11-30, 1 user affected; last seen 2026-11-29. This period can overlap the one in an earlier comment.');
+  assert.strictEqual(await line({count: 2, users: 0}),
+    'Sentry counts 2 events of APP-1F from 2026-11-23 to 2026-11-30, 0 users affected; last seen 2026-11-29. This period can overlap the one in an earlier comment.');
+  for (const [count, users] of [[1, 1], [12, 3], [0, 0]]) assert.ok(!/\bnew\b/i.test(await line({count, users})), `no "new" with ${count} and ${users}`);
+  // (Sentry gives no user count: the issue is not checked, so a comment never goes without one)
+  const {users, ...noUsers} = issue({shortId: 'APP-7A', linear: open});
+  const {output} = await run({issues: [noUsers]});
+  assert.deepStrictEqual([output.issues, output.coverage.notChecked], [[], [{shortId: 'APP-7A', what: "an answer this module can't read"}]]);
 });
 
 test("a closed match gets a new issue that says so; a possible match is counted for the person to check", async () => {
