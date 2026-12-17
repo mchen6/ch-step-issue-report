@@ -52,10 +52,10 @@
                   "description": "fatal, error, warning, info or debug"
                 },
                 "count": {
-                  "description": "Sentry's event count, a whole number"
+                  "description": "Sentry's event count in the window, a whole number; or null, with users null, for an issue that has no window's counts (one asked by its short id): its draft then has no counts line"
                 },
                 "users": {
-                  "description": "Sentry's count of users affected, a whole number"
+                  "description": "Sentry's count of users affected in the window, a whole number; or null, with count null"
                 },
                 "firstSeen": {
                   "description": "a UTC time"
@@ -189,12 +189,18 @@
                   ]
                 },
                 "count": {
-                  "type": "integer",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
                   "minimum": 0,
                   "maximum": 9007199254740991
                 },
                 "users": {
-                  "type": "integer",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
                   "minimum": 0,
                   "maximum": 9007199254740991
                 },
@@ -783,7 +789,31 @@
                 "ci",
                 "draft"
               ],
-              "additionalProperties": false
+              "additionalProperties": false,
+              "if": {
+                "properties": {
+                  "count": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "count"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "users": {
+                    "type": "null"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "users": {
+                    "type": "integer"
+                  }
+                }
+              }
             }
           },
           "coverage": {

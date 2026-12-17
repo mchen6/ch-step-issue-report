@@ -279,11 +279,16 @@ test("a frame whose file, function or line it can't read is not checked; a repea
   assert.deepStrictEqual([late.output.issues.map((e) => e.shortId), late.output.coverage.notChecked, late.output.coverage.issuesListed], [['APP-1F'], [], 1]);
 });
 
-test("schema.json's entry is entry.schema.json, the draft added (the file ch-access-linear's write tools copy)", () => {
+test("schema.json's entry is entry.schema.json, the draft added and its counts allowed null (the file ch-access-linear's write tools copy, whose counts never are)", () => {
   const entry = require('../entry.schema.json');
   const inline = (x) => (Array.isArray(x) ? x.map(inline) : x != null && typeof x === 'object'
     ? (typeof x.$ref === 'string' ? inline(entry.$defs[x.$ref.replace('#/$defs/', '')]) : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, inline(v)]))) : x);
   const want = inline({type: entry.type, properties: entry.properties, required: entry.required, additionalProperties: entry.additionalProperties});
+  // (assemble's entry may hold null counts, for an issue with no window's counts; a step that writes takes whole numbers only)
+  for (const k of ['count', 'users']) {
+    assert.deepStrictEqual(want.properties[k].type, 'integer', k);
+    want.properties[k] = {...want.properties[k], type: ['integer', 'null']};
+  }
   const item = require('../schema.json').issueReportService.assemble.output.properties.issues.items;
   const {draft, ...props} = item.properties;
   assert.ok(draft != null);
@@ -329,13 +334,19 @@ test("every input the tests give and every answer match schema.json (the runtime
       issue({shortId: 'APP-3C', title: 'x'.repeat(30000), frames: [{file: 'a.js', function: 'f', line: 1, inApp: true}]}),
       issue({shortId: 'APP-3D', linear: {match: {id: 'x'.repeat(40), open: 'yes'}}}), issue({shortId: 'app-3e'})],
     coverage: {issuesListed: 3, calls: 9, deadlineHit: true, notChecked: [{shortId: 'APP-2D', what: 'not read before the cutoff'}, {shortId: null, what: "an answer this module can't read"}]}},
-    {org: 'acme-example', window: WINDOW, issues: [], coverage: {issuesListed: 0, calls: 1, deadlineHit: false, notChecked: []}}
+    {org: 'acme-example', window: WINDOW, issues: [], coverage: {issuesListed: 0, calls: 1, deadlineHit: false, notChecked: []}},
+    // (issues with no window's counts: a new issue and a comment)
+    {org: 'acme-example', window: WINDOW, issues: [issue({shortId: 'APP-4A', count: null, users: null}), issue({shortId: 'APP-4B', count: null, users: null,
+      linear: {match: {id: 'WEB-13', title: 'App crash', state: 'In Progress', open: true, linkedBySentry: false}, possibleMatch: null}})],
+    coverage: {issuesListed: 2, calls: 3, deadlineHit: false, notChecked: []}}
   ];
   for (const input of inputs) {
     assert.ok(ajv.validate(schema.input, input), JSON.stringify(ajv.errors));
     const {output} = await assemble(input);
     assert.ok(ajv.validate(schema.output, output), JSON.stringify(ajv.errors));
   }
+  const {output} = await assemble(inputs[inputs.length - 1]);
+  assert.deepStrictEqual(output.issues.map((e) => [e.count, e.users]), [[null, null], [null, null]], 'the null counts reached the answer checked');
 });
 
 test('draftOf is exported, and it is what composes each entry\'s draft: a new issue, a comment on an open match, a closed match and a possible match', async () => {
@@ -352,4 +363,54 @@ test('draftOf is exported, and it is what composes each entry\'s draft: a new is
   }
   assert.deepStrictEqual(output.issues.map((e) => e.draft.kind), ['issue', 'comment', 'issue', 'issue']);
   assert.ok(output.issues[2].draft.body.includes('ENG-42') && output.issues[3].draft.body.includes('ENG-43'), 'the closed and the possible match are named');
+});
+
+// Counts Sentry doesn't give for an issue asked by id (all-time numbers, not a window's): both null
+test('null counts are read: the entry keeps them null, and its draft has no counts line', async () => {
+  const {output} = await run({issues: [issue({count: null, users: null})]});
+  assert.deepStrictEqual(output.coverage.notChecked, []);
+  const e = output.issues[0];
+  assert.deepStrictEqual([e.count, e.users], [null, null]);
+  assert.ok(!/\bevents?\b|\busers?\b affected|Sentry's counts/.test(e.draft.body), e.draft.body);
+  assert.match(e.draft.body, /^First seen 2026-11-20, last seen 2026-11-29\.$/m);
+  const open = {match: {id: 'ENG-41', title: 'Checkout times out', state: 'In Progress', open: true, linkedBySentry: false}, possibleMatch: null};
+  const {output: commented} = await run({issues: [issue({count: null, users: null, linear: open})]});
+  assert.strictEqual(commented.issues[0].draft.body, 'Added by countinghouse from Sentry; events through 2026-11-29\nSentry issue: https://acme-example.sentry.io/issues/APP-1F');
+});
+
+test('a count given must still be a whole number, and both counts are given or neither', async () => {
+  for (const [count, users] of [[1.5, 3], [-1, 3], ['12', 3], [12, 2.5], [null, 3], [12, null], [undefined, undefined]]) {
+    const {output} = await run({issues: [issue({count, users})]});
+    assert.deepStrictEqual([output.issues.length, output.coverage.notChecked.map((n) => n.what)], [0, ['an answer this module can\'t read']], JSON.stringify([count, users]));
+  }
+});
+
+test('issues with null counts come after those with counts, in the order given', async () => {
+  const {output} = await run({issues: [issue({shortId: 'APP-1', count: null, users: null}), issue({shortId: 'APP-2', count: 3}), issue({shortId: 'APP-3', count: null, users: null}),
+    issue({shortId: 'APP-4', count: 9})]});
+  assert.deepStrictEqual(output.issues.map((e) => e.shortId), ['APP-4', 'APP-2', 'APP-1', 'APP-3']);
+});
+
+test('the output schema says what assemble makes: both counts whole numbers, or both null, never one of each', async () => {
+  const Ajv2020 = require('ajv/dist/2020');
+  const output = require('../schema.json').issueReportService.assemble.output;
+  const check = new Ajv2020({strict: false}).compile(output);
+  const {output: made} = await run({issues: [issue()]});
+  const withCounts = (count, users) => ({...made, issues: [{...made.issues[0], count, users}]});
+  assert.ok(check(withCounts(12, 3)), JSON.stringify(check.errors));
+  assert.ok(check(withCounts(null, null)), JSON.stringify(check.errors));
+  for (const [count, users] of [[null, 3], [12, null]]) assert.ok(!check(withCounts(count, users)), JSON.stringify([count, users]));
+});
+
+// The summary says the window and the order only when every issue has counts; else it says neither
+test('the summary: a run with an issue with no counts says nothing of the window or of frequency', async () => {
+  const none = (shortId) => issue({shortId, count: null, users: null});
+  const {output: all} = await run({issues: [none('APP-1'), none('APP-2')], coverage: {issuesListed: 2, calls: 3, deadlineHit: false, notChecked: []}});
+  const NO_TOKEN = ' No commit was checked in this run (no GitHub token).';
+  assert.strictEqual(all.summary, `2 Sentry issues: 2 with none (an issue drafted).${NO_TOKEN}`);
+  const {output: mixed} = await run({issues: [none('APP-1'), issue({shortId: 'APP-2'}), issue({shortId: 'APP-3', count: 4})],
+    coverage: {issuesListed: 3, calls: 3, deadlineHit: false, notChecked: []}});
+  assert.strictEqual(mixed.summary, `3 Sentry issues: 3 with none (an issue drafted).${NO_TOKEN}`);
+  const {output: counted} = await run({issues: [issue()]});
+  assert.strictEqual(counted.summary, `1 Sentry issue in the window, most frequent first: 1 with none (an issue drafted).${NO_TOKEN}`);
 });
