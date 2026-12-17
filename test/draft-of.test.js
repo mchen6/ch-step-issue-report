@@ -182,3 +182,12 @@ test('a new issue\'s text starts with the line of its Sentry link, whatever foll
   assert.strictEqual(draft.kind, 'comment');
   assert.match(draft.body, /^Added by countinghouse from Sentry; /);
 });
+
+test('a step that writes never gets a draft for an entry with null counts: draftOf refuses it', () => {
+  const out = assembled([issue({count: null, users: null})]);
+  assert.strictEqual(out.issues.length, 1, 'assemble reads it');
+  const {draft, ...entry} = out.issues[0];
+  assert.strictEqual(draftOf(entry, out.window), null);
+  const {entry: counted, window} = made();
+  assert.notStrictEqual(draftOf(counted, window), null, 'with counts it does');
+});

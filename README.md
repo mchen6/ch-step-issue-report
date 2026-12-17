@@ -23,6 +23,10 @@ opens no file and no connection.
 - **Links are built from ids.** An issue's link is `https://<org>.sentry.io/issues/<short id>`, never a URL Sentry sent.
 - **One issue at a time.** An issue it can't read is listed in `coverage.notChecked` with a fixed reason, and the others are
   assembled. Only input for the whole run (the org, the window, the list itself, and the read's coverage, whether it was cut short included) is refused.
+- **Counts, or none.** An issue's count and users are both whole numbers, or both null for an issue with no window's
+  counts (one asked by its short id). With none, its draft has no counts line, the summary says nothing of the window or
+  of frequency, and `draftOf` refuses the entry, so a step that checks with it, as ch-access-linear's write tools do,
+  won't write it.
 - **People by a one-word name only.** A person is named only by a one-word name, such as a login (no spaces, '@' or ':');
   anything else is dropped unless the caller passes `showNames: true`.
 - **The last commits to the stack trace's files, as the caller read them.** Each issue comes with what the caller read on GitHub (`github`:
