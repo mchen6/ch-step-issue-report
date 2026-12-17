@@ -59,12 +59,13 @@ test('givenNotUsed: its line, only with source setting', () => {
   assert.ok(refused(one({state: 'noHistory', repo: 'acme-example/api', source: 'given', givenNotUsed: true})));
 });
 
-test('noHistory says how many files it read: the file, the 2 files, the 3 files, the first 3 files (a file in two frames once)', () => {
-  const tail = 'in the stack trace shown changed on the default branch of `acme-example/api` in the year before the issue was first seen.';
-  const cases = [[[frame('src/a.js'), frame('src/a.js')], "The file in the stack trace shown didn't change on the default branch of `acme-example/api` in the year before the issue was first seen."],
-    [[frame('src/a.js'), frame('src/b.js'), frame('src/a.js')], `None of the 2 files ${tail}`],
-    [[frame('src/a.js'), frame('src/b.js'), frame('src/c.js')], `None of the 3 files ${tail}`],
-    [[frame('src/a.js'), frame('src/b.js'), frame('src/c.js'), frame('src/d.js')], `None of the first 3 files ${tail}`]];
+test('noHistory says how many files it read: the 1 file, the 2 files, the 3 files, the first 3 files (a file in two frames once)', () => {
+  // business's words (12-17): GitHub found no commit to them, which is true too of a path that isn't in the repository
+  const lineOf = (files) => `GitHub found no commit on the default branch of \`acme-example/api\` to ${files} in the stack trace shown in the year before the issue was first seen.`;
+  const cases = [[[frame('src/a.js'), frame('src/a.js')], lineOf('the 1 file')],
+    [[frame('src/a.js'), frame('src/b.js'), frame('src/a.js')], lineOf('the 2 files')],
+    [[frame('src/a.js'), frame('src/b.js'), frame('src/c.js')], lineOf('the 3 files')],
+    [[frame('src/a.js'), frame('src/b.js'), frame('src/c.js'), frame('src/d.js')], lineOf('the first 3 files')]];
   for (const [frames, line] of cases) assert.ok(body(one({state: 'noHistory', ...fromSetting()}, {frames})).includes(line), line);
 });
 
@@ -326,7 +327,7 @@ test('a file not named beside a named one with a later commit: its line is of th
 });
 
 test('every line about a file\'s commits says the default branch: named or not, with a login or not, and no history', () => {
-  const first = (github, frames) => body(one(github, {frames})).filter((l) => /^(?:The last commit|The file in|None of the) /.test(l));
+  const first = (github, frames) => body(one(github, {frames})).filter((l) => /^(?:The last commit|GitHub found no commit) /.test(l));
   const ok = (file, by) => first({state: 'ok', ...fromSetting(), files: [commit(file, '2026-11-18T00:00:00Z', by)]}, [frame(file)]);
   const none = (...files) => first({state: 'noHistory', ...fromSetting()}, files.map(frame));
   for (const lines of [ok('src/a.js', 'jdoe'), ok('src/a.js', null), ok('src/__init__.py', 'jdoe'), ok('src/__init__.py', null),
@@ -370,7 +371,8 @@ test('a commit made at firstSeen itself is kept, and the schemas say an ok commi
     const text = read(f);
     assert.ok(!/newest commit before firstSeen/.test(text), `${f}: not "before" alone`);
     assert.ok(/newest commit on the default branch at or before firstSeen/.test(text), `${f}: "at or before"`);
-    assert.ok(!/in the year before firstSeen/.test(text) && /changed on the repository's default branch in the year up to firstSeen/.test(text), `${f}: noHistory "up to", on the default branch`);
+    // business's words (12-17): GitHub found no commit, which is true too of a path that isn't in the repository
+    assert.ok(!/in the year before firstSeen/.test(text) && text.includes('noHistory (GitHub found no commit on the default branch to the stack\'s first 1 to 3 files in the year up to firstSeen)'), `${f}: noHistory "up to", on the default branch`);
   }
   for (const f of ['README.md', 'api.json']) {
     const text = read(f);
